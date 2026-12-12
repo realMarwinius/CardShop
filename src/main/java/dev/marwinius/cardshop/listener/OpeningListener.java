@@ -10,6 +10,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.player.PlayerAnimationEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractAtEntityEvent;
@@ -48,6 +49,15 @@ public final class OpeningListener implements Listener {
         boolean left = action == Action.LEFT_CLICK_AIR || action == Action.LEFT_CLICK_BLOCK;
         boolean right = action == Action.RIGHT_CLICK_AIR || action == Action.RIGHT_CLICK_BLOCK;
         if (left || right) {
+            plugin.openings().click(player, player.isSneaking());
+        }
+    }
+
+    /** A hit (left-click) on air doesn't always fire an interact event, but it always swings the arm. */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onSwing(PlayerAnimationEvent event) {
+        Player player = event.getPlayer();
+        if (opening(player)) {
             plugin.openings().click(player, player.isSneaking());
         }
     }

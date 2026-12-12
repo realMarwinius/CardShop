@@ -146,7 +146,7 @@ public final class ItemFactory {
         lore.add(Msg.plain("Sealed booster pack", NamedTextColor.GRAY));
         lore.add(Msg.plain(packContents(pack), NamedTextColor.GRAY));
         lore.add(Component.empty());
-        lore.add(Msg.plain("Right-click to open!", NamedTextColor.YELLOW));
+        lore.add(Msg.plain("Right-click or hit to open!", NamedTextColor.YELLOW));
         lore.add(Component.empty());
         lore.add(Msg.plain("ID " + packUuid.toString().substring(0, 8), NamedTextColor.DARK_GRAY));
         meta.lore(lore);

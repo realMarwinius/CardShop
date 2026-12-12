@@ -179,7 +179,7 @@ public final class PackOpeningManager {
         o.packDisplay = spawn(player, anchor, plugin.items().createPack(UUID.randomUUID(), pack), o.packPose);
 
         player.playSound(player.getLocation(), Sound.BLOCK_ENDER_CHEST_OPEN, 1f, 1.3f);
-        hint(player, "Left-click to tear the pack open", true);
+        hint(player, "Click to tear the pack open", true);
         o.ticker = plugin.getServer().getScheduler().runTaskTimer(plugin, () -> watch(o), 20L, 20L);
     }
 
