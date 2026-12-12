@@ -18,11 +18,16 @@ opening:
 resource-pack:
   # true = cards and packs use the CardShop textures. false = plain paper/book items.
   item-models: true
-  # CardShop sends this pack to every player on join (you don't need server.properties for it).
-  # Leave empty to not send a pack.
-  url: "https://github.com/realMarwinius/CardShop/releases/download/latest/CardShop-ResourcePack.zip"
-  # Leave empty: CardShop downloads the pack on startup and /cardadmin reload and works out the sha1 itself.
+  # Leave url empty: the pack is inside the plugin and CardShop hosts it itself (see "host" below).
+  # Only set a url if you want to host the pack somewhere else.
+  url: ""
+  # Only used with url. Empty = CardShop downloads it once and works out the sha1 itself.
   sha1: ""
+  host:
+    # A free port that your players can reach (open it in your firewall / add it in your hosting panel)
+    port: 8163
+    # Empty = use the address the player joined with. Behind a proxy, put your IP or domain here.
+    public-address: ""
   # true = players who decline the pack get kicked
   required: true
   prompt: "CardShop needs this pack for the card textures."

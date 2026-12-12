@@ -129,6 +129,9 @@ public final class CardShopPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (resourcePack != null) {
+            resourcePack.stop();
+        }
         if (database != null) {
             // 1. let running database work finish, 2. run its callbacks (hand out items),
             // 3. finish pack openings, 4. save the delivery state and close the database.

@@ -47,7 +47,8 @@ public final class PlayerListener implements Listener {
             case ACCEPTED, DOWNLOADED -> {
                 // in progress
             }
-            default -> plugin.getLogger().warning(name + ": resource pack problem: " + status);
+            default -> plugin.getLogger().warning(name + ": resource pack problem: " + status
+                    + " (if the plugin hosts the pack: is resource-pack.host.port open?)");
         }
     }
 

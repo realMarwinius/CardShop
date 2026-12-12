@@ -26,7 +26,17 @@ tasks.withType(JavaCompile).configureEach {
     options.release = 25
 }
 
+// The resource pack goes inside the jar; the plugin hosts it for the players.
+def resourcePackZip = tasks.register('resourcePackZip', Zip) {
+    from 'resourcepack'
+    archiveFileName = 'resourcepack.zip'
+    destinationDirectory = layout.buildDirectory.dir('pack')
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
 processResources {
+    from resourcePackZip
     inputs.property('version', project.version)
     filteringCharset = 'UTF-8'
     filesMatching('plugin.yml') {

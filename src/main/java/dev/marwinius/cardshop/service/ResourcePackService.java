@@ -3,49 +3,70 @@ package dev.marwinius.cardshop.service;
 import dev.marwinius.cardshop.CardShopPlugin;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import com.sun.net.httpserver.HttpServer;
 import org.bukkit.entity.Player;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.InetSocketAddress;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.util.HexFormat;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.logging.Level;
 
 /**
- * Sends the CardShop resource pack to every player on join, so server.properties isn't needed.
- * The SHA-1 is worked out automatically by downloading the pack once on startup (and on /cardadmin reload),
- * so a new release never needs a copied hash.
+ * Sends the CardShop resource pack to every player on join.
+ * <p>
+ * By default the pack is inside the plugin jar and the plugin hosts it itself on a small web server
+ * ("resource-pack.host" in config.yml), so nothing has to be uploaded anywhere. If "resource-pack.url" is set,
+ * that link is used instead.
  */
 public final class ResourcePackService {
 
     /** Same id every time, so a new version replaces the old one on the client. */
     private static final UUID PACK_ID = UUID.nameUUIDFromBytes("cardshop-resource-pack".getBytes(StandardCharsets.UTF_8));
     private static final long MAX_BYTES = 100L * 1024 * 1024;
+    private static final String OLD_DEFAULT_URL =
+            "https://github.com/realMarwinius/CardShop/releases/download/latest/CardShop-ResourcePack.zip";
 
     private final CardShopPlugin plugin;
     private volatile String url;
     private volatile byte[] hash;
+    /** Built-in hosting: the web server and the path the pack is served under. */
+    private HttpServer server;
+    private ExecutorService serverThreads;
+    private String selfPath;
+    private int selfPort;
 
     public ResourcePackService(CardShopPlugin plugin) {
         this.plugin = plugin;
     }
 
-    /** Reads the config and (re)loads the pack hash. Sends the pack to online players once it is ready. */
+    /** Reads the config and (re)loads the pack. Sends it to online players once it is ready. */
     public void load() {
-        String configUrl = plugin.getConfig().getString("resource-pack.url", "").trim();
-        String configSha1 = plugin.getConfig().getString("resource-pack.sha1", "").trim();
-        if (configUrl.isEmpty()) {
-            url = null;
-            hash = null;
-            plugin.getLogger().info("No resource-pack.url set: CardShop does not send a resource pack.");
+        stop();
+        url = null;
+        hash = null;
+        if (!plugin.getConfig().getBoolean("resource-pack.item-models", true)) {
             return;
         }
+        String configUrl = plugin.getConfig().getString("resource-pack.url", "").trim();
+        // Configs from older versions point at the GitHub release: use the built-in pack for those.
+        if (configUrl.isEmpty() || configUrl.equals(OLD_DEFAULT_URL)) {
+            host();
+            return;
+        }
+        String configSha1 = plugin.getConfig().getString("resource-pack.sha1", "").trim();
         if (!configSha1.isEmpty()) {
             try {
                 apply(configUrl, HexFormat.of().parseHex(configSha1));
@@ -56,6 +77,100 @@ public final class ResourcePackService {
             return;
         }
         download(configUrl);
+    }
+
+    /** Serves the pack that is inside the jar. */
+    private void host() {
+        byte[] zip;
+        byte[] sha1;
+        try (InputStream in = plugin.getResource("resourcepack.zip")) {
+            if (in == null) {
+                plugin.getLogger().severe("This jar has no resource pack inside. Build it with ./gradlew build.");
+                return;
+            }
+            zip = in.readAllBytes();
+            sha1 = MessageDigest.getInstance("SHA-1").digest(zip);
+        } catch (IOException | NoSuchAlgorithmException e) {
+            plugin.getLogger().log(Level.SEVERE, "Could not read the built-in resource pack", e);
+            return;
+        }
+        int port = plugin.getConfig().getInt("resource-pack.host.port", 8163);
+        String path = "/cardshop-" + HexFormat.of().formatHex(sha1) + ".zip";
+        try {
+            server = HttpServer.create(new InetSocketAddress(port), 0);
+        } catch (IOException | IllegalArgumentException e) {
+            plugin.getLogger().log(Level.SEVERE, "Could not host the resource pack on port " + port
+                    + ". Pick a free port in resource-pack.host.port.", e);
+            return;
+        }
+        serverThreads = Executors.newFixedThreadPool(4, task -> {
+            Thread thread = new Thread(task, "CardShop-PackHost");
+            thread.setDaemon(true);
+            return thread;
+        });
+        server.setExecutor(serverThreads);
+        // Only this one file can be downloaded; everything else is "not found".
+        server.createContext("/", exchange -> {
+            try (exchange) {
+                if (!exchange.getRequestMethod().equals("GET")
+                        || !exchange.getRequestURI().getPath().equals(path)) {
+                    exchange.sendResponseHeaders(404, -1);
+                    return;
+                }
+                exchange.getResponseHeaders().set("Content-Type", "application/zip");
+                exchange.sendResponseHeaders(200, zip.length);
+                exchange.getResponseBody().write(zip);
+            }
+        });
+        server.start();
+        selfPath = path;
+        selfPort = port;
+        hash = sha1;
+        plugin.getLogger().info("Hosting the resource pack on port " + port + " (" + zip.length / 1024
+                + " KB). That port must be open to your players.");
+        for (Player player : plugin.getServer().getOnlinePlayers()) {
+            send(player);
+        }
+    }
+
+    /** Stops the built-in web server (plugin disable and reload). */
+    public void stop() {
+        if (server != null) {
+            server.stop(0);
+            server = null;
+        }
+        if (serverThreads != null) {
+            serverThreads.shutdownNow();
+            serverThreads = null;
+        }
+        selfPath = null;
+    }
+
+    /**
+     * The download link for the built-in pack. The address is the one in the config, or else the one this
+     * player typed to join, which normally reaches this machine.
+     */
+    private String selfUrl(Player player) {
+        String address = plugin.getConfig().getString("resource-pack.host.public-address", "").trim();
+        if (address.isEmpty()) {
+            InetSocketAddress joined = player.getVirtualHost();
+            address = joined == null ? "" : joined.getHostString();
+            if (address.endsWith(".")) {
+                address = address.substring(0, address.length() - 1);
+            }
+            if (address.isEmpty()) {
+                plugin.getLogger().warning("Don't know which address " + player.getName()
+                        + " used. Set resource-pack.host.public-address in config.yml.");
+                return null;
+            }
+            if (address.contains(":")) {
+                address = "[" + address + "]"; // IPv6
+            }
+        }
+        // "host:1234" overrides the port, e.g. if your host maps it to a different one outside
+        boolean hasPort = address.matches(".*[^:]:[0-9]+$") && (address.indexOf(':') == address.lastIndexOf(':')
+                || address.contains("]:"));
+        return "http://" + address + (hasPort ? "" : ":" + selfPort) + selfPath;
     }
 
     private void download(String packUrl) {
@@ -104,8 +219,8 @@ public final class ResourcePackService {
 
     /** Sends the pack to one player (does nothing until the hash is known). */
     public void send(Player player) {
-        String packUrl = url;
         byte[] sha1 = hash;
+        String packUrl = selfPath != null ? selfUrl(player) : url;
         if (packUrl == null || sha1 == null) {
             return;
         }

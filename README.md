@@ -78,11 +78,11 @@ out more than it costs.
 The textures are in `resourcepack/` (made by `tools/generate_resourcepack.py`). Every push to `main` updates the
 **latest** release on GitHub with `CardShop.jar` and `CardShop-ResourcePack.zip`.
 
-**CardShop sends the pack to players itself** (`resource-pack.url` in `config.yml`, set to the latest release by
-default). On startup it downloads the pack once and works out the sha1, so you never copy a hash.
-Leave `resource-pack=` and `resource-pack-sha1=` in `server.properties` **empty**, otherwise players get two prompts.
-After a new release, `/cardadmin reload` (or a restart) picks it up. The console logs for each player whether the
-pack loaded, was declined or failed.
+**The pack is inside the jar and CardShop hosts it itself**, so there is nothing to upload. It listens on
+`resource-pack.host.port` (default 8163): **open that port** in your firewall or hosting panel. Players get the link
+with the address they joined with; behind a proxy set `resource-pack.host.public-address`.
+Leave `resource-pack=` in `server.properties` empty, otherwise players get two prompts.
+To use your own hosting instead, set `resource-pack.url`.
 
 Testing without the pack? Set `resource-pack.item-models: false`, then cards show as plain paper.
 
