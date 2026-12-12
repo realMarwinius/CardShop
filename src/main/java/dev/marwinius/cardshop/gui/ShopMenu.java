@@ -48,7 +48,8 @@ public final class ShopMenu extends Menu {
                 set(SHELVES[i], icon(Material.ITEM_FRAME, "Empty shelf", NamedTextColor.GRAY,
                         lore(List.of("Click a card in your inventory", "to put it up for sale."), null, null)));
             } else {
-                int level = 1 + (i + 1 - game.baseShelves()) * game.levelsPerShelf();
+                int level = 1 + Math.max(1, i + 1 - game.baseShelves() - view.extraShelves())
+                        * game.levelsPerShelf();
                 set(SHELVES[i], icon(Material.BARRIER, "Locked shelf", NamedTextColor.RED,
                         lore(null, List.of("Unlocks at level " + level), null)));
             }

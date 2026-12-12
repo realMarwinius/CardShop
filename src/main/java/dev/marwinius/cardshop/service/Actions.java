@@ -26,8 +26,15 @@ public final class Actions {
      * @param then runs on the main thread after the change is saved. The player is null if they left.
      */
     public <T> void run(Player player, Database.SqlWork<T> work, BiConsumer<Player, T> then) {
+        run(player, work, then, () -> {
+        });
+    }
+
+    /** @param failed runs if nothing was changed (refused, error, or still busy with the last click) */
+    public <T> void run(Player player, Database.SqlWork<T> work, BiConsumer<Player, T> then, Runnable failed) {
         UUID id = player.getUniqueId();
         if (!busy.add(id)) {
+            failed.run();
             return;
         }
         plugin.database().transaction(work).whenComplete((result, error) -> plugin.sync(() -> {
@@ -45,6 +52,7 @@ public final class Actions {
                     Msg.error(online, cause instanceof Refused ? cause.getMessage()
                             : "Something went wrong. Nothing was changed.");
                 }
+                failed.run();
                 return;
             }
             then.accept(online, result);

@@ -73,6 +73,15 @@ unlock more shelves and better packs → complete sets.
 On startup and reload the console shows the expected buylist payout per pack, and warns if a pack pays
 out more than it costs.
 
+## Boxes, battles and upgrades (`boxes.yml`)
+
+- `/boxes`: a free box every 15 minutes, paid boxes, key boxes and one weekly box, opened on a spinning reel (up to 10 at once)
+- `/storage`: stored cards (take out, sell); choose whether new cards go to storage or inventory
+- `/battle`: both open the same boxes, the higher total value takes all cards; against players or a bot
+- `/upgrader`: bet a stored card for a better one, odds shown on a wheel
+- `/upgrades`: luck, shelves, faster and richer customers, free box timer, and prestige
+- Admin: `/cardadmin givekeys <player> <amount>`, `/cardadmin freebox <player>`
+
 ## Resource pack (card textures)
 
 The textures are in `resourcepack/` (made by `tools/generate_resourcepack.py`). Every push to `main` updates the

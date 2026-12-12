@@ -58,9 +58,12 @@ public final class BattleService {
     }
 
     public void create(Player player, Boxes.Box box, int rounds) {
-        waiting.put(player.getUniqueId(),
-                new Challenge(player.getUniqueId(), player.getName(), box, rounds));
+        boolean alreadyInvited = waiting.put(player.getUniqueId(),
+                new Challenge(player.getUniqueId(), player.getName(), box, rounds)) != null;
         Msg.ok(player, "Your battle is waiting. You pay when someone joins.");
+        if (alreadyInvited) {
+            return; // changed the battle: don't message everyone again
+        }
         Component invite = Component.text(player.getName() + " wants a " + rounds + "x " + box.name()
                         + " battle for " + Msg.coins(box.price() * rounds) + " coins. ", NamedTextColor.GOLD)
                 .append(Component.text("[JOIN]", NamedTextColor.GREEN)
@@ -91,18 +94,26 @@ public final class BattleService {
             return;
         }
         waiting.remove(hostId);
-        play(guest, challenge.box(), challenge.rounds(), hostId, challenge.hostName());
+        play(guest, challenge.box(), challenge.rounds(), hostId, challenge.hostName(), () -> {
+            // e.g. not enough coins: the battle stays open for others
+            if (plugin.getServer().getPlayer(hostId) != null) {
+                waiting.putIfAbsent(hostId, challenge);
+            }
+        });
     }
 
     public void bot(Player player, Boxes.Box box, int rounds) {
-        play(player, box, rounds, null, "Card Bot");
+        play(player, box, rounds, null, "Card Bot", () -> {
+        });
     }
 
     /**
      * @param player     whoever clicked (the guest, or the only player against the bot)
      * @param opponentId the waiting host, or null for the bot
+     * @param failed     runs if the battle didn't happen
      */
-    private void play(Player player, Boxes.Box box, int rounds, UUID opponentId, String opponentName) {
+    private void play(Player player, Boxes.Box box, int rounds, UUID opponentId, String opponentName,
+                      Runnable failed) {
         UUID id = player.getUniqueId();
         String name = player.getName();
         Settings settings = plugin.settings();
@@ -111,6 +122,7 @@ public final class BattleService {
         int count = Math.max(1, Math.min(MAX_ROUNDS, rounds));
         if (!box.paid() || !plugin.boxes().available(box)) {
             Msg.error(player, "That box can't be used in battles.");
+            failed.run();
             return;
         }
         long cost = box.price() * count;
@@ -152,7 +164,7 @@ public final class BattleService {
             if (host != null) {
                 show(host, box, battle.theirs(), battle.mine(), name, -battle.winner(), battle.hostProgress());
             }
-        });
+        }, failed);
     }
 
     private void show(Player player, Boxes.Box box, List<Revealed> mine, List<Revealed> theirs, String opponent,
