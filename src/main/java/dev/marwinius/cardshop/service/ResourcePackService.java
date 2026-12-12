@@ -227,6 +227,7 @@ public final class ResourcePackService {
         boolean required = plugin.getConfig().getBoolean("resource-pack.required", true);
         String prompt = plugin.getConfig().getString("resource-pack.prompt",
                 "CardShop needs this pack for the card textures.");
+        plugin.getLogger().info("Sending the resource pack to " + player.getName() + ": " + packUrl);
         player.setResourcePack(PACK_ID, packUrl, sha1, Component.text(prompt, NamedTextColor.GOLD), required);
     }
 }
