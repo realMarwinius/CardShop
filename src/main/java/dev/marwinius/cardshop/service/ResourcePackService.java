@@ -27,9 +27,8 @@ import java.util.logging.Level;
 /**
  * Sends the CardShop resource pack to every player on join.
  * <p>
- * By default the pack is inside the plugin jar and the plugin hosts it itself on a small web server
- * ("resource-pack.host" in config.yml), so nothing has to be uploaded anywhere. If "resource-pack.url" is set,
- * that link is used instead.
+ * Players download it from "resource-pack.url" (by default the GitHub release). With
+ * "resource-pack.host.enabled" the plugin instead serves the pack inside its jar on a small web server.
  */
 public final class ResourcePackService {
 
@@ -38,6 +37,9 @@ public final class ResourcePackService {
     private static final long MAX_BYTES = 100L * 1024 * 1024;
     private static final String OLD_DEFAULT_URL =
             "https://github.com/realMarwinius/CardShop/releases/download/latest/CardShop-ResourcePack.zip";
+    /** This test version's pack, uploaded by the build of the new-gamemode branch. */
+    private static final String GAMEMODE_URL =
+            "https://github.com/realMarwinius/CardShop/releases/download/gamemode/CardShop-ResourcePack.zip";
 
     private final CardShopPlugin plugin;
     private volatile String url;
@@ -61,10 +63,13 @@ public final class ResourcePackService {
             return;
         }
         String configUrl = plugin.getConfig().getString("resource-pack.url", "").trim();
-        // Configs from older versions point at the GitHub release: use the built-in pack for those.
-        if (configUrl.isEmpty() || configUrl.equals(OLD_DEFAULT_URL)) {
+        if (plugin.getConfig().getBoolean("resource-pack.host.enabled", false)) {
             host();
             return;
+        }
+        // Empty, or the old link to the pack without the new cards: use this version's pack.
+        if (configUrl.isEmpty() || configUrl.equals(OLD_DEFAULT_URL)) {
+            configUrl = GAMEMODE_URL;
         }
         String configSha1 = plugin.getConfig().getString("resource-pack.sha1", "").trim();
         if (!configSha1.isEmpty()) {

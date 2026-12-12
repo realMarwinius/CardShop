@@ -68,3 +68,14 @@ jobs:
           Resource pack for server.properties:
           resource-pack=https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/CardShop-ResourcePack.zip
           resource-pack-sha1=${{ steps.pack.outputs.sha1 }}"
+
+      # Test pack for the new gamemode, separate from "latest" so the main version is not affected.
+      - name: Update "gamemode" release
+        if: github.ref == 'refs/heads/new-gamemode' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete gamemode --yes --cleanup-tag || true
+          gh release create gamemode CardShop.jar CardShop-ResourcePack.zip \
+            --target "$GITHUB_SHA" --prerelease --title "New gamemode test build" \
+            --notes "Built from ${GITHUB_SHA::7}."
