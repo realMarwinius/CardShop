@@ -69,17 +69,15 @@ out more than it costs.
 ## Resource pack (card textures)
 
 The textures are in `resourcepack/` (made by `tools/generate_resourcepack.py`). Every push to `main` updates the
-**latest** release on GitHub with `CardShop.jar` and `CardShop-ResourcePack.zip`. In your server's
-`server.properties`:
+**latest** release on GitHub with `CardShop.jar` and `CardShop-ResourcePack.zip`.
 
-```
-resource-pack=https://github.com/realMarwinius/CardShop/releases/download/latest/CardShop-ResourcePack.zip
-resource-pack-sha1=<copy from the release notes>
-require-resource-pack=true
-```
+**CardShop sends the pack to players itself** (`resource-pack.url` in `config.yml`, set to the latest release by
+default). On startup it downloads the pack once and works out the sha1, so you never copy a hash.
+Leave `resource-pack=` and `resource-pack-sha1=` in `server.properties` **empty**, otherwise players get two prompts.
+After a new release, `/cardadmin reload` (or a restart) picks it up. The console logs for each player whether the
+pack loaded, was declined or failed.
 
-Restart the server after changing it. Testing without the pack? Set `resource-pack.item-models: false` in
-`config.yml`, then cards show as plain paper.
+Testing without the pack? Set `resource-pack.item-models: false`, then cards show as plain paper.
 
 To change or add card art: edit `tools/art.py` (16×16 pixel art per card id), then run
 `pip install pillow pyyaml` and `python tools/generate_resourcepack.py`. Cards without art get a "?" placeholder.

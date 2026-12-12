@@ -6,6 +6,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerResourcePackStatusEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 
 public final class PlayerListener implements Listener {
@@ -19,6 +20,7 @@ public final class PlayerListener implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         plugin.economy().ensureAccount(event.getPlayer());
+        plugin.resourcePack().send(event.getPlayer());
         // Hand out anything that was waiting (bought/pulled while offline, full inventory, restart...)
         plugin.delivery().claim(event.getPlayer(), true);
     }
@@ -32,6 +34,21 @@ public final class PlayerListener implements Listener {
                 plugin.delivery().claim(player, true);
             }
         }, 1L);
+    }
+
+    /** Logs what happened with the resource pack, to find out why someone has no textures. */
+    @EventHandler
+    public void onPackStatus(PlayerResourcePackStatusEvent event) {
+        PlayerResourcePackStatusEvent.Status status = event.getStatus();
+        String name = event.getPlayer().getName();
+        switch (status) {
+            case SUCCESSFULLY_LOADED -> plugin.getLogger().info(name + " loaded the resource pack.");
+            case DECLINED -> plugin.getLogger().info(name + " declined the resource pack.");
+            case ACCEPTED, DOWNLOADED -> {
+                // in progress
+            }
+            default -> plugin.getLogger().warning(name + ": resource pack problem: " + status);
+        }
     }
 
     @EventHandler

@@ -16,9 +16,16 @@ opening:
   display-yaw-offset: 0
 
 resource-pack:
-  # true = cards and packs use the CardShop textures. Players need the resource pack
-  # (see README). false = plain paper/book items, e.g. while testing without the pack.
+  # true = cards and packs use the CardShop textures. false = plain paper/book items.
   item-models: true
+  # CardShop sends this pack to every player on join (you don't need server.properties for it).
+  # Leave empty to not send a pack.
+  url: "https://github.com/realMarwinius/CardShop/releases/download/latest/CardShop-ResourcePack.zip"
+  # Leave empty: CardShop downloads the pack on startup and /cardadmin reload and works out the sha1 itself.
+  sha1: ""
+  # true = players who decline the pack get kicked
+  required: true
+  prompt: "CardShop needs this pack for the card textures."
 
 # Card condition ("how good in shape it is"), best to worst.
 # weight = how often it rolls (relative), multiplier = effect on value.

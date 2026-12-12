@@ -23,6 +23,7 @@ import dev.marwinius.cardshop.service.DeliveryService;
 import dev.marwinius.cardshop.service.EconomyService;
 import dev.marwinius.cardshop.service.PackOpeningManager;
 import dev.marwinius.cardshop.service.PackService;
+import dev.marwinius.cardshop.service.ResourcePackService;
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.command.TabExecutor;
@@ -52,6 +53,7 @@ public final class CardShopPlugin extends JavaPlugin {
     private PackService packs;
     private BuylistService buylist;
     private PackOpeningManager openings;
+    private ResourcePackService resourcePack;
 
     @Override
     public void onEnable() {
@@ -83,6 +85,7 @@ public final class CardShopPlugin extends JavaPlugin {
         buylist = new BuylistService(this);
         openings = new PackOpeningManager(this);
         packs = new PackService(this);
+        resourcePack = new ResourcePackService(this);
 
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
         getServer().getPluginManager().registerEvents(new PackListener(this), this);
@@ -100,6 +103,7 @@ public final class CardShopPlugin extends JavaPlugin {
         bindCommand("cardadmin", new AdminCommand(this));
 
         getServer().getScheduler().runTaskTimer(this, this::drainMainThreadQueue, 1L, 1L);
+        resourcePack.load();
 
         // Players already online (e.g. after /reload) need an account too
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -218,5 +222,9 @@ public final class CardShopPlugin extends JavaPlugin {
 
     public PackOpeningManager openings() {
         return openings;
+    }
+
+    public ResourcePackService resourcePack() {
+        return resourcePack;
     }
 }
