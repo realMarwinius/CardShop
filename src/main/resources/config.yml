@@ -1,0 +1,62 @@
+# CardShop - core test version
+# All numbers here are starting values for testing and balancing.
+
+# Coins a new player starts with (high on purpose so you can test packs).
+starting-coins: 10000
+
+# The buylist pays: card base value x condition multiplier x buylist-rate
+buylist-rate: 0.35
+
+opening:
+  # Ticks between each revealed card when opening a pack (20 ticks = 1 second)
+  ticks-between-cards: 14
+  # Announce Legendary (and better) pulls to the whole server
+  broadcast-legendary: true
+
+# Card condition ("how good in shape it is"), best to worst.
+# weight = how often it rolls (relative), multiplier = effect on value.
+# color = any Minecraft text color name (white, green, aqua, gold, red, gray, ...)
+conditions:
+  mint:
+    name: "Mint"
+    multiplier: 1.5
+    weight: 5
+    color: aqua
+  near_mint:
+    name: "Near Mint"
+    multiplier: 1.2
+    weight: 20
+    color: green
+  excellent:
+    name: "Excellent"
+    multiplier: 1.0
+    weight: 35
+    color: dark_green
+  good:
+    name: "Good"
+    multiplier: 0.8
+    weight: 25
+    color: yellow
+  played:
+    name: "Played"
+    multiplier: 0.6
+    weight: 12
+    color: gold
+  damaged:
+    name: "Damaged"
+    multiplier: 0.3
+    weight: 3
+    color: red
+
+# Packs. Each slot is one card; the numbers are rarity weights for that slot.
+packs:
+  overworld_starter:
+    name: "Overworld Starter Pack"
+    set: overworld
+    price: 1000
+    slots:
+      - { COMMON: 100 }
+      - { COMMON: 100 }
+      - { COMMON: 100 }
+      - { UNCOMMON: 100 }
+      - { RARE: 75, EPIC: 20, LEGENDARY: 5 }

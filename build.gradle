@@ -1,0 +1,39 @@
+plugins {
+    id 'java'
+}
+
+group = 'dev.marwinius'
+version = '0.1.0-test'
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://repo.papermc.io/repository/maven-public/' }
+}
+
+dependencies {
+    // Paper 26.3 (newest stable at the time of writing). Keep the ".build" segment, see papermc.io/news/26-1
+    compileOnly 'io.papermc.paper:paper-api:26.3.build.+'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.release = 25
+}
+
+processResources {
+    inputs.property('version', project.version)
+    filteringCharset = 'UTF-8'
+    filesMatching('plugin.yml') {
+        expand(version: project.version)
+    }
+}
+
+jar {
+    archiveBaseName = 'CardShop'
+}

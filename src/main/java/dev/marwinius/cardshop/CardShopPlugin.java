@@ -1,0 +1,220 @@
+package dev.marwinius.cardshop;
+
+import dev.marwinius.cardshop.command.AdminCommand;
+import dev.marwinius.cardshop.command.BuylistCommand;
+import dev.marwinius.cardshop.command.CardShopCommand;
+import dev.marwinius.cardshop.command.CoinsCommand;
+import dev.marwinius.cardshop.command.ClaimCommand;
+import dev.marwinius.cardshop.command.CollectionCommand;
+import dev.marwinius.cardshop.command.PackCommand;
+import dev.marwinius.cardshop.command.SellCommand;
+import dev.marwinius.cardshop.config.CardRegistry;
+import dev.marwinius.cardshop.config.ConfigException;
+import dev.marwinius.cardshop.config.Settings;
+import dev.marwinius.cardshop.db.Database;
+import dev.marwinius.cardshop.gui.MenuListener;
+import dev.marwinius.cardshop.item.ItemFactory;
+import dev.marwinius.cardshop.listener.PackListener;
+import dev.marwinius.cardshop.listener.PlayerListener;
+import dev.marwinius.cardshop.listener.ProtectionListener;
+import dev.marwinius.cardshop.service.BuylistService;
+import dev.marwinius.cardshop.service.DeliveryService;
+import dev.marwinius.cardshop.service.EconomyService;
+import dev.marwinius.cardshop.service.PackOpeningManager;
+import dev.marwinius.cardshop.service.PackService;
+import org.bukkit.Bukkit;
+import org.bukkit.command.PluginCommand;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.io.File;
+import java.sql.SQLException;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.logging.Level;
+
+public final class CardShopPlugin extends JavaPlugin {
+
+    // volatile: replaced on /cardadmin reload, read from the database thread
+    private volatile Settings settings;
+    private volatile CardRegistry cards;
+
+    /** Callbacks from the database thread, run on the main thread every tick (and drained on shutdown). */
+    private final Queue<Runnable> mainThreadQueue = new ConcurrentLinkedQueue<>();
+
+    private Database database;
+    private ItemFactory items;
+    private DeliveryService delivery;
+    private EconomyService economy;
+    private PackService packs;
+    private BuylistService buylist;
+    private PackOpeningManager openings;
+
+    @Override
+    public void onEnable() {
+        saveDefaultConfig();
+        if (!new File(getDataFolder(), "cards.yml").exists()) {
+            saveResource("cards.yml", false);
+        }
+        try {
+            loadConfigs();
+        } catch (ConfigException e) {
+            getLogger().severe("Config error: " + e.getMessage() + " - CardShop is disabled.");
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+
+        database = new Database(getLogger(), new File(getDataFolder(), "cardshop.db"));
+        try {
+            database.start();
+        } catch (SQLException e) {
+            getLogger().log(Level.SEVERE, "Could not open the database - CardShop is disabled.", e);
+            database = null;
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+
+        items = new ItemFactory(this);
+        delivery = new DeliveryService(this);
+        economy = new EconomyService(this);
+        buylist = new BuylistService(this);
+        openings = new PackOpeningManager(this);
+        packs = new PackService(this);
+
+        getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
+        getServer().getPluginManager().registerEvents(new PackListener(this), this);
+        getServer().getPluginManager().registerEvents(new ProtectionListener(this), this);
+        getServer().getPluginManager().registerEvents(new MenuListener(this), this);
+
+        bindCommand("cardshop", new CardShopCommand());
+        bindCommand("coins", new CoinsCommand(this));
+        bindCommand("pack", new PackCommand(this));
+        bindCommand("buylist", new BuylistCommand(this));
+        bindCommand("sell", new SellCommand(this));
+        bindCommand("collection", new CollectionCommand(this));
+        bindCommand("claim", new ClaimCommand(this));
+        bindCommand("cardadmin", new AdminCommand(this));
+
+        getServer().getScheduler().runTaskTimer(this, this::drainMainThreadQueue, 1L, 1L);
+
+        // Players already online (e.g. after /reload) need an account too
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            economy.ensureAccount(player);
+            delivery.claim(player, true);
+        }
+        logExpectedValues();
+        getLogger().info("Loaded " + cards.size() + " cards and " + settings.packs().size() + " pack(s).");
+    }
+
+    @Override
+    public void onDisable() {
+        if (database != null) {
+            // 1. let running database work finish, 2. run its callbacks (hand out items),
+            // 3. finish pack openings, 4. save the delivery state and close the database.
+            database.awaitIdle();
+            drainMainThreadQueue();
+            database.awaitIdle();
+            drainMainThreadQueue();
+            if (openings != null) {
+                openings.flushAll();
+            }
+            database.shutdown();
+            mainThreadQueue.clear();
+        }
+    }
+
+    /** Loads config.yml and cards.yml. Keeps the old values if something is wrong. */
+    public void loadConfigs() throws ConfigException {
+        reloadConfig();
+        File cardsFile = new File(getDataFolder(), "cards.yml");
+        CardRegistry newCards = CardRegistry.load(YamlConfiguration.loadConfiguration(cardsFile));
+        Settings newSettings = Settings.load(getConfig(), newCards);
+        this.cards = newCards;
+        this.settings = newSettings;
+    }
+
+    /** Warns in the console if a pack pays out more on the buylist than it costs (free money). */
+    public void logExpectedValues() {
+        for (var pack : settings.packs().values()) {
+            double expected = settings.expectedBuylistPerPack(pack, cards);
+            getLogger().info(String.format(java.util.Locale.US,
+                    "%s: price %d, expected buylist payout %.0f (%.0f%%)",
+                    pack.id(), pack.price(), expected, expected * 100 / pack.price()));
+            if (expected >= pack.price()) {
+                getLogger().warning("Pack " + pack.id() + " pays out more on the buylist than it costs! "
+                        + "Players can make infinite coins. Lower buylist-rate or raise the price.");
+            }
+        }
+    }
+
+    private void bindCommand(String name, TabExecutor executor) {
+        PluginCommand command = getCommand(name);
+        if (command == null) {
+            getLogger().warning("Command /" + name + " is missing from plugin.yml");
+            return;
+        }
+        command.setExecutor(executor);
+        command.setTabCompleter(executor);
+    }
+
+    /**
+     * Runs code on the main server thread (needed for anything touching players or the world).
+     * From another thread it is queued and run on the next tick, or during shutdown.
+     */
+    public void sync(Runnable runnable) {
+        if (Bukkit.isPrimaryThread()) {
+            runnable.run();
+        } else {
+            mainThreadQueue.add(runnable);
+        }
+    }
+
+    private void drainMainThreadQueue() {
+        Runnable next;
+        while ((next = mainThreadQueue.poll()) != null) {
+            try {
+                next.run();
+            } catch (RuntimeException e) {
+                getLogger().log(Level.SEVERE, "Error in a CardShop task", e);
+            }
+        }
+    }
+
+    public Settings settings() {
+        return settings;
+    }
+
+    public CardRegistry cards() {
+        return cards;
+    }
+
+    public Database database() {
+        return database;
+    }
+
+    public ItemFactory items() {
+        return items;
+    }
+
+    public DeliveryService delivery() {
+        return delivery;
+    }
+
+    public EconomyService economy() {
+        return economy;
+    }
+
+    public PackService packs() {
+        return packs;
+    }
+
+    public BuylistService buylist() {
+        return buylist;
+    }
+
+    public PackOpeningManager openings() {
+        return openings;
+    }
+}

@@ -1,0 +1,29 @@
+# Card definitions. 24 cards in the "overworld" set for the test version.
+# rarity: COMMON, UNCOMMON, RARE, EPIC, LEGENDARY, MYTHIC
+# value: base value in coins (before condition)
+# icon: the item shown for this card in menus (any Minecraft material)
+cards:
+  zombie:        { number: 1,  name: "Zombie",        rarity: COMMON, value: 15, set: overworld, icon: ROTTEN_FLESH }
+  skeleton:      { number: 2,  name: "Skeleton",      rarity: COMMON, value: 15, set: overworld, icon: BONE }
+  spider:        { number: 3,  name: "Spider",        rarity: COMMON, value: 15, set: overworld, icon: STRING }
+  cow:           { number: 4,  name: "Cow",           rarity: COMMON, value: 15, set: overworld, icon: LEATHER }
+  pig:           { number: 5,  name: "Pig",           rarity: COMMON, value: 15, set: overworld, icon: PORKCHOP }
+  sheep:         { number: 6,  name: "Sheep",         rarity: COMMON, value: 15, set: overworld, icon: WHITE_WOOL }
+  chicken:       { number: 7,  name: "Chicken",       rarity: COMMON, value: 15, set: overworld, icon: FEATHER }
+  squid:         { number: 8,  name: "Squid",         rarity: COMMON, value: 15, set: overworld, icon: INK_SAC }
+  villager:      { number: 9,  name: "Villager",      rarity: COMMON, value: 15, set: overworld, icon: EMERALD }
+  rabbit:        { number: 10, name: "Rabbit",        rarity: COMMON, value: 15, set: overworld, icon: RABBIT_FOOT }
+  cod:           { number: 11, name: "Cod",           rarity: COMMON, value: 15, set: overworld, icon: COD }
+  salmon:        { number: 12, name: "Salmon",        rarity: COMMON, value: 15, set: overworld, icon: SALMON }
+  creeper:       { number: 13, name: "Creeper",       rarity: UNCOMMON, value: 60, set: overworld, icon: GUNPOWDER }
+  slime:         { number: 14, name: "Slime",         rarity: UNCOMMON, value: 60, set: overworld, icon: SLIME_BALL }
+  witch:         { number: 15, name: "Witch",         rarity: UNCOMMON, value: 60, set: overworld, icon: BREWING_STAND }
+  iron_golem:    { number: 16, name: "Iron Golem",    rarity: UNCOMMON, value: 60, set: overworld, icon: IRON_INGOT }
+  wolf:          { number: 17, name: "Wolf",          rarity: UNCOMMON, value: 60, set: overworld, icon: LEAD }
+  fox:           { number: 18, name: "Fox",           rarity: UNCOMMON, value: 60, set: overworld, icon: SWEET_BERRIES }
+  evoker:        { number: 19, name: "Evoker",        rarity: RARE, value: 250, set: overworld, icon: TOTEM_OF_UNDYING }
+  axolotl:       { number: 20, name: "Axolotl",       rarity: RARE, value: 250, set: overworld, icon: AXOLOTL_BUCKET }
+  allay:         { number: 21, name: "Allay",         rarity: RARE, value: 250, set: overworld, icon: AMETHYST_SHARD }
+  warden:        { number: 22, name: "Warden",        rarity: EPIC, value: 1200, set: overworld, icon: SCULK_CATALYST }
+  elder_guardian: { number: 23, name: "Elder Guardian", rarity: EPIC, value: 1200, set: overworld, icon: HEART_OF_THE_SEA }
+  golden_apple:  { number: 24, name: "Enchanted Golden Apple", rarity: LEGENDARY, value: 6000, set: overworld, icon: ENCHANTED_GOLDEN_APPLE }

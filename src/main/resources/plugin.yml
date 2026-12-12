@@ -1,0 +1,38 @@
+name: CardShop
+version: '${version}'
+main: dev.marwinius.cardshop.CardShopPlugin
+api-version: '26.3'
+description: Card Shop Tycoon - core test version (packs, cards, condition, buylist)
+author: realMarwinius
+
+commands:
+  cardshop:
+    description: Shows all CardShop commands.
+    aliases: [cs]
+  coins:
+    description: Shows your coin balance.
+    usage: /coins [player]
+  pack:
+    description: Buy packs or see pack odds.
+    usage: /pack <buy|odds|list> [amount|pack]
+  buylist:
+    description: Opens the buylist. Click a card in your inventory to sell it.
+  sell:
+    description: Sell cards to the buylist.
+    usage: /sell <hand|all>
+  collection:
+    description: Shows which cards you have collected.
+  claim:
+    description: Get cards and packs that are waiting for you (e.g. your inventory was full).
+  cardadmin:
+    description: Admin and test commands.
+    usage: /cardadmin <givecoins|setcoins|givepack|givecard|info|simulate|reset|reload>
+    permission: cardshop.admin
+
+permissions:
+  cardshop.admin:
+    description: Access to /cardadmin.
+    default: op
+  cardshop.coins.others:
+    description: See other players' coins.
+    default: op

@@ -1,0 +1,186 @@
+package dev.marwinius.cardshop.config;
+
+import dev.marwinius.cardshop.model.Condition;
+import dev.marwinius.cardshop.model.PackDefinition;
+import dev.marwinius.cardshop.model.Rarity;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.file.FileConfiguration;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/** Values from config.yml. Immutable after loading, safe to read from any thread. */
+public final class Settings {
+
+    private final long startingCoins;
+    private final double buylistRate;
+    private final int ticksBetweenCards;
+    private final boolean broadcastLegendary;
+    private final Map<String, Condition> conditions;
+    private final Map<String, PackDefinition> packs;
+
+    private Settings(long startingCoins, double buylistRate, int ticksBetweenCards, boolean broadcastLegendary,
+                     Map<String, Condition> conditions, Map<String, PackDefinition> packs) {
+        this.startingCoins = startingCoins;
+        this.buylistRate = buylistRate;
+        this.ticksBetweenCards = ticksBetweenCards;
+        this.broadcastLegendary = broadcastLegendary;
+        this.conditions = Collections.unmodifiableMap(conditions);
+        this.packs = Collections.unmodifiableMap(packs);
+    }
+
+    public static Settings load(FileConfiguration cfg, CardRegistry cards) throws ConfigException {
+        long startingCoins = Math.max(0, cfg.getLong("starting-coins", 10000));
+        double buylistRate = cfg.getDouble("buylist-rate", 0.35);
+        if (buylistRate <= 0 || buylistRate > 1) {
+            throw new ConfigException("buylist-rate must be above 0 and at most 1");
+        }
+        int ticks = Math.max(1, cfg.getInt("opening.ticks-between-cards", 14));
+        boolean broadcast = cfg.getBoolean("opening.broadcast-legendary", true);
+
+        // Conditions
+        ConfigurationSection condSection = cfg.getConfigurationSection("conditions");
+        if (condSection == null) {
+            throw new ConfigException("config.yml has no 'conditions:' section");
+        }
+        Map<String, Condition> conditions = new LinkedHashMap<>();
+        for (String id : condSection.getKeys(false)) {
+            ConfigurationSection c = condSection.getConfigurationSection(id);
+            if (c == null) {
+                continue;
+            }
+            double multiplier = c.getDouble("multiplier", 1.0);
+            int weight = c.getInt("weight", 0);
+            if (multiplier < 0 || weight < 0) {
+                throw new ConfigException("Condition '" + id + "' needs multiplier >= 0 and weight >= 0");
+            }
+            NamedTextColor color = NamedTextColor.NAMES.value(c.getString("color", "white").toLowerCase(Locale.ROOT));
+            conditions.put(id, new Condition(id, c.getString("name", id), multiplier, weight,
+                    color == null ? NamedTextColor.WHITE : color));
+        }
+        if (conditions.values().stream().mapToInt(Condition::weight).sum() <= 0) {
+            throw new ConfigException("At least one condition needs a weight above 0");
+        }
+
+        // Packs
+        ConfigurationSection packSection = cfg.getConfigurationSection("packs");
+        if (packSection == null) {
+            throw new ConfigException("config.yml has no 'packs:' section");
+        }
+        Map<String, PackDefinition> packs = new LinkedHashMap<>();
+        for (String id : packSection.getKeys(false)) {
+            ConfigurationSection p = packSection.getConfigurationSection(id);
+            if (p == null) {
+                continue;
+            }
+            String set = p.getString("set", "default");
+            long price = p.getLong("price", 0);
+            if (price <= 0) {
+                throw new ConfigException("Pack '" + id + "' needs a price above 0");
+            }
+            List<Map<Rarity, Integer>> slots = new ArrayList<>();
+            for (Map<?, ?> raw : p.getMapList("slots")) {
+                Map<Rarity, Integer> weights = new EnumMap<>(Rarity.class);
+                for (Map.Entry<?, ?> entry : raw.entrySet()) {
+                    Rarity rarity = Rarity.parse(String.valueOf(entry.getKey()));
+                    if (rarity == null) {
+                        throw new ConfigException("Pack '" + id + "' has an unknown rarity: " + entry.getKey());
+                    }
+                    int weight;
+                    try {
+                        weight = Integer.parseInt(String.valueOf(entry.getValue()).trim());
+                    } catch (NumberFormatException e) {
+                        throw new ConfigException("Pack '" + id + "' has a non-number weight: " + entry.getValue());
+                    }
+                    if (weight < 0) {
+                        throw new ConfigException("Pack '" + id + "' has a negative weight");
+                    }
+                    if (weight > 0) {
+                        if (cards.inSet(set, rarity).isEmpty()) {
+                            throw new ConfigException("Pack '" + id + "' can roll " + rarity
+                                    + " but set '" + set + "' has no " + rarity + " cards");
+                        }
+                        weights.put(rarity, weight);
+                    }
+                }
+                if (weights.isEmpty()) {
+                    throw new ConfigException("Pack '" + id + "' has a slot without any weights");
+                }
+                slots.add(Collections.unmodifiableMap(weights));
+            }
+            if (slots.isEmpty()) {
+                throw new ConfigException("Pack '" + id + "' has no slots");
+            }
+            packs.put(id, new PackDefinition(id, p.getString("name", id), set, price,
+                    Collections.unmodifiableList(slots)));
+        }
+        if (packs.isEmpty()) {
+            throw new ConfigException("config.yml defines no packs");
+        }
+        return new Settings(startingCoins, buylistRate, ticks, broadcast, conditions, packs);
+    }
+
+    public long startingCoins() {
+        return startingCoins;
+    }
+
+    public double buylistRate() {
+        return buylistRate;
+    }
+
+    public int ticksBetweenCards() {
+        return ticksBetweenCards;
+    }
+
+    public boolean broadcastLegendary() {
+        return broadcastLegendary;
+    }
+
+    /** Ordered best to worst, as in config.yml. */
+    public Map<String, Condition> conditions() {
+        return conditions;
+    }
+
+    public Condition condition(String id) {
+        return id == null ? null : conditions.get(id);
+    }
+
+    public Map<String, PackDefinition> packs() {
+        return packs;
+    }
+
+    public PackDefinition pack(String id) {
+        return id == null ? null : packs.get(id);
+    }
+
+    /** Average buylist payout of one pack, worked out exactly from the odds (no randomness). */
+    public double expectedBuylistPerPack(PackDefinition pack, CardRegistry cards) {
+        int conditionTotal = conditions.values().stream().mapToInt(Condition::weight).sum();
+        double expected = 0;
+        for (Map<Rarity, Integer> slot : pack.slots()) {
+            int slotTotal = slot.values().stream().mapToInt(Integer::intValue).sum();
+            for (Map.Entry<Rarity, Integer> entry : slot.entrySet()) {
+                double rarityChance = (double) entry.getValue() / slotTotal;
+                var candidates = cards.inSet(pack.set(), entry.getKey());
+                for (var def : candidates) {
+                    for (Condition condition : conditions.values()) {
+                        double chance = rarityChance / candidates.size() * condition.weight() / conditionTotal;
+                        expected += chance * Math.max(1, Math.round(def.baseValue() * condition.multiplier() * buylistRate));
+                    }
+                }
+            }
+        }
+        return expected;
+    }
+
+    /** The first pack in the config, used when a command doesn't name one. */
+    public PackDefinition defaultPack() {
+        return packs.values().iterator().next();
+    }
+}
