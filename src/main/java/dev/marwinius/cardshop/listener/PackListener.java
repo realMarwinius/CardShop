@@ -25,6 +25,9 @@ public final class PackListener implements Listener {
         if (event.getAction() != Action.RIGHT_CLICK_AIR && event.getAction() != Action.RIGHT_CLICK_BLOCK) {
             return;
         }
+        if (plugin.openings().isOpeningOrJustFinished(event.getPlayer().getUniqueId())) {
+            return; // clicks during (or right after) an opening belong to the opening
+        }
         ItemStack item = event.getItem();
         if (!plugin.items().isPack(item)) {
             return;

@@ -22,11 +22,18 @@ public final class Settings {
     private final double buylistRate;
     private final int ticksBetweenCards;
     private final boolean broadcastLegendary;
+    private final boolean itemModels;
+    private final float displayYawOffset;
+    private final int idleTimeoutSeconds;
     private final Map<String, Condition> conditions;
     private final Map<String, PackDefinition> packs;
 
     private Settings(long startingCoins, double buylistRate, int ticksBetweenCards, boolean broadcastLegendary,
+                     boolean itemModels, float displayYawOffset, int idleTimeoutSeconds,
                      Map<String, Condition> conditions, Map<String, PackDefinition> packs) {
+        this.itemModels = itemModels;
+        this.displayYawOffset = displayYawOffset;
+        this.idleTimeoutSeconds = idleTimeoutSeconds;
         this.startingCoins = startingCoins;
         this.buylistRate = buylistRate;
         this.ticksBetweenCards = ticksBetweenCards;
@@ -61,8 +68,13 @@ public final class Settings {
                 throw new ConfigException("Condition '" + id + "' needs multiplier >= 0 and weight >= 0");
             }
             NamedTextColor color = NamedTextColor.NAMES.value(c.getString("color", "white").toLowerCase(Locale.ROOT));
+            String texture = c.getString("texture", "clean").toLowerCase(Locale.ROOT);
+            if (!Condition.TEXTURES.contains(texture)) {
+                throw new ConfigException("Condition '" + id + "' has an unknown texture '" + texture
+                        + "' (use one of " + Condition.TEXTURES + ")");
+            }
             conditions.put(id, new Condition(id, c.getString("name", id), multiplier, weight,
-                    color == null ? NamedTextColor.WHITE : color));
+                    color == null ? NamedTextColor.WHITE : color, texture));
         }
         if (conditions.values().stream().mapToInt(Condition::weight).sum() <= 0) {
             throw new ConfigException("At least one condition needs a weight above 0");
@@ -76,6 +88,9 @@ public final class Settings {
         Map<String, PackDefinition> packs = new LinkedHashMap<>();
         for (String id : packSection.getKeys(false)) {
             ConfigurationSection p = packSection.getConfigurationSection(id);
+            if (!id.matches("[a-z0-9_.-]+")) {
+                throw new ConfigException("Pack id '" + id + "' may only use lowercase letters, numbers, _ . and -");
+            }
             if (p == null) {
                 continue;
             }
@@ -123,7 +138,11 @@ public final class Settings {
         if (packs.isEmpty()) {
             throw new ConfigException("config.yml defines no packs");
         }
-        return new Settings(startingCoins, buylistRate, ticks, broadcast, conditions, packs);
+        boolean itemModels = cfg.getBoolean("resource-pack.item-models", true);
+        float yawOffset = (float) cfg.getDouble("opening.display-yaw-offset", 0);
+        int idle = Math.max(10, cfg.getInt("opening.idle-timeout-seconds", 60));
+        return new Settings(startingCoins, buylistRate, ticks, broadcast, itemModels, yawOffset, idle,
+                conditions, packs);
     }
 
     public long startingCoins() {
@@ -140,6 +159,20 @@ public final class Settings {
 
     public boolean broadcastLegendary() {
         return broadcastLegendary;
+    }
+
+    /** Use the CardShop resource pack textures (item_model) on cards and packs. */
+    public boolean itemModels() {
+        return itemModels;
+    }
+
+    /** Extra yaw for the floating cards, in case they show mirrored. */
+    public float displayYawOffset() {
+        return displayYawOffset;
+    }
+
+    public int idleTimeoutSeconds() {
+        return idleTimeoutSeconds;
     }
 
     /** Ordered best to worst, as in config.yml. */

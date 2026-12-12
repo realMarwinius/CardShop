@@ -14,6 +14,7 @@ import dev.marwinius.cardshop.config.Settings;
 import dev.marwinius.cardshop.db.Database;
 import dev.marwinius.cardshop.gui.MenuListener;
 import dev.marwinius.cardshop.item.ItemFactory;
+import dev.marwinius.cardshop.listener.OpeningListener;
 import dev.marwinius.cardshop.listener.PackListener;
 import dev.marwinius.cardshop.listener.PlayerListener;
 import dev.marwinius.cardshop.listener.ProtectionListener;
@@ -85,6 +86,7 @@ public final class CardShopPlugin extends JavaPlugin {
 
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
         getServer().getPluginManager().registerEvents(new PackListener(this), this);
+        getServer().getPluginManager().registerEvents(new OpeningListener(this), this);
         getServer().getPluginManager().registerEvents(new ProtectionListener(this), this);
         getServer().getPluginManager().registerEvents(new MenuListener(this), this);
 

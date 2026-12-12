@@ -10,6 +10,10 @@ import net.kyori.adventure.text.format.NamedTextColor;
  * @param multiplier value multiplier (1.0 = base value)
  * @param weight     relative chance to roll this condition
  * @param color      text color used in lore
+ * @param texture    which card texture to use: mint, clean, worn, played or damaged
  */
-public record Condition(String id, String name, double multiplier, int weight, NamedTextColor color) {
+public record Condition(String id, String name, double multiplier, int weight, NamedTextColor color,
+                        String texture) {
+
+    public static final java.util.Set<String> TEXTURES = java.util.Set.of("mint", "clean", "worn", "played", "damaged");
 }

@@ -5,6 +5,13 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -25,8 +32,39 @@ jobs:
           chmod +x gradlew
           ./gradlew build --no-daemon
 
-      - name: Upload plugin jar
+      - name: Generate resource pack
+        run: |
+          pip install pillow pyyaml
+          python tools/generate_resourcepack.py
+
+      - name: Zip resource pack
+        id: pack
+        run: |
+          cd resourcepack
+          zip -r -X ../CardShop-ResourcePack.zip .
+          cd ..
+          echo "sha1=$(sha1sum CardShop-ResourcePack.zip | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          cp build/libs/CardShop-*.jar CardShop.jar
+
+      - name: Upload files
         uses: actions/upload-artifact@v4
         with:
           name: CardShop
-          path: build/libs/*.jar
+          path: |
+            CardShop.jar
+            CardShop-ResourcePack.zip
+
+      # Keeps one release called "latest" up to date, so the resource pack always has the same download link.
+      - name: Update "latest" release
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest CardShop.jar CardShop-ResourcePack.zip \
+            --target "$GITHUB_SHA" --prerelease --title "Latest test build" \
+            --notes "Built from ${GITHUB_SHA::7}.
+
+          Resource pack for server.properties:
+          resource-pack=https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/CardShop-ResourcePack.zip
+          resource-pack-sha1=${{ steps.pack.outputs.sha1 }}"

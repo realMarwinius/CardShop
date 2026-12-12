@@ -31,7 +31,7 @@ import java.util.concurrent.ThreadLocalRandom;
 public final class AdminCommand implements TabExecutor {
 
     private static final List<String> SUBS = List.of(
-            "givecoins", "setcoins", "givepack", "givecard", "info", "simulate", "reset", "reload");
+            "givecoins", "setcoins", "givepack", "givecard", "info", "simulate", "preview", "reset", "reload");
 
     private final CardShopPlugin plugin;
 
@@ -53,6 +53,7 @@ public final class AdminCommand implements TabExecutor {
             case "info" -> info(sender);
             case "simulate" -> simulate(sender, args);
             case "reset" -> reset(sender, args);
+            case "preview" -> preview(sender, args);
             case "reload" -> reload(sender);
             default -> help(sender);
         }
@@ -67,6 +68,7 @@ public final class AdminCommand implements TabExecutor {
         line(sender, "givecard <player> <card> [condition]");
         line(sender, "info", "details of the card/pack in your hand");
         line(sender, "simulate [packs] [pack]", "open packs virtually to test the odds");
+        line(sender, "preview [rarity]", "play the opening animation with a forced best card (gives nothing)");
         line(sender, "reset <player>", "wipe a player's cards, packs and collection, reset coins");
         line(sender, "reload", "reload config.yml and cards.yml");
     }
@@ -298,6 +300,50 @@ public final class AdminCommand implements TabExecutor {
         }));
     }
 
+    /** Plays the opening with a chosen rarity as the best card, to test the rarity climb. Gives nothing. */
+    private void preview(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player player)) {
+            Msg.error(sender, "Only players can use this.");
+            return;
+        }
+        if (plugin.openings().isOpening(player.getUniqueId()) || plugin.packs().isBusy(player.getUniqueId())) {
+            Msg.error(sender, "You're already opening a pack.");
+            return;
+        }
+        PackDefinition pack = plugin.settings().defaultPack();
+        Rarity forced = args.length >= 2 ? Rarity.parse(args[1]) : Rarity.LEGENDARY;
+        if (forced == null) {
+            Msg.error(sender, "Unknown rarity: " + args[1]);
+            return;
+        }
+        List<CardDefinition> pool = plugin.cards().inSet(pack.set(), forced);
+        if (pool.isEmpty()) {
+            Msg.error(sender, "This pack's set has no " + forced.displayName() + " cards.");
+            return;
+        }
+        List<PackService.Revealed> cards = new ArrayList<>();
+        long now = System.currentTimeMillis();
+        List<PackService.Pull> pulls = PackService.roll(pack, plugin.cards(), plugin.settings(),
+                ThreadLocalRandom.current());
+        // Replace the best pull with the forced rarity, so the climb ends exactly there.
+        int best = 0;
+        for (int i = 1; i < pulls.size(); i++) {
+            if (pulls.get(i).def().rarity().ordinal() >= pulls.get(best).def().rarity().ordinal()) {
+                best = i;
+            }
+        }
+        pulls.set(best, new PackService.Pull(pool.get(ThreadLocalRandom.current().nextInt(pool.size())),
+                pulls.get(best).condition()));
+        for (PackService.Pull pull : pulls) {
+            CardRecord fake = new CardRecord(UUID.randomUUID(), pull.def().id(), pull.condition().id(),
+                    player.getUniqueId(), CardRecord.ACTIVE, now);
+            cards.add(new PackService.Revealed(fake, pull.def(), pull.condition(),
+                    plugin.buylist().price(pull.def(), pull.condition())));
+        }
+        Msg.info(sender, "Preview with a " + forced.displayName() + " card. Nothing will be given.");
+        plugin.openings().start(player, player.getUniqueId(), pack, cards, true);
+    }
+
     private void reset(CommandSender sender, String[] args) {
         if (args.length < 2) {
             Msg.error(sender, "Usage: /cardadmin reset <player>");
@@ -384,6 +430,13 @@ public final class AdminCommand implements TabExecutor {
         }
         if ((args.length == 4 && sub.equals("givepack")) || (args.length == 3 && sub.equals("simulate"))) {
             return Completion.matching(args[args.length - 1], plugin.settings().packs().keySet());
+        }
+        if (args.length == 2 && sub.equals("preview")) {
+            List<String> names = new ArrayList<>();
+            for (Rarity rarity : Rarity.values()) {
+                names.add(rarity.name().toLowerCase(Locale.ROOT));
+            }
+            return Completion.matching(args[1], names);
         }
         if (args.length == 2 && sub.equals("simulate")) {
             return Completion.matching(args[1], List.of("100", "1000", "10000"));

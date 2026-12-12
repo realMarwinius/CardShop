@@ -1,0 +1,7 @@
+{
+  "pack": {
+    "description": "CardShop cards and packs",
+    "min_format": 90,
+    "max_format": 140
+  }
+}

@@ -26,7 +26,7 @@ commands:
     description: Get cards and packs that are waiting for you (e.g. your inventory was full).
   cardadmin:
     description: Admin and test commands.
-    usage: /cardadmin <givecoins|setcoins|givepack|givecard|info|simulate|reset|reload>
+    usage: /cardadmin <givecoins|setcoins|givepack|givecard|info|simulate|preview|reset|reload>
     permission: cardshop.admin
 
 permissions:

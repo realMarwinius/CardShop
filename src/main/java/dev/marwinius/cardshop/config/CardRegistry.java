@@ -36,6 +36,9 @@ public final class CardRegistry {
         for (String key : section.getKeys(false)) {
             ConfigurationSection c = section.getConfigurationSection(key);
             String id = key.toLowerCase(Locale.ROOT);
+            if (!id.matches("[a-z0-9_.-]+")) {
+                throw new ConfigException("Card id '" + key + "' may only use letters, numbers, _ . and -");
+            }
             if (c == null) {
                 throw new ConfigException("Card '" + id + "' is not a section");
             }

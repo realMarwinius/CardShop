@@ -1,5 +1,6 @@
 package dev.marwinius.cardshop.item;
 
+import dev.marwinius.cardshop.CardShopPlugin;
 import dev.marwinius.cardshop.model.CardDefinition;
 import dev.marwinius.cardshop.model.CardRecord;
 import dev.marwinius.cardshop.model.Condition;
@@ -15,7 +16,6 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
-import org.bukkit.plugin.Plugin;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -32,13 +32,18 @@ public final class ItemFactory {
     public static final Material CARD_MATERIAL = Material.PAPER;
     public static final Material PACK_MATERIAL = Material.BOOK;
 
+    /** Namespace of the resource pack (assets/cardshop/...). */
+    public static final String MODEL_NAMESPACE = "cardshop";
+
+    private final CardShopPlugin plugin;
     private final NamespacedKey cardUuidKey;
     private final NamespacedKey cardIdKey;
     private final NamespacedKey conditionKey;
     private final NamespacedKey packUuidKey;
     private final NamespacedKey packIdKey;
 
-    public ItemFactory(Plugin plugin) {
+    public ItemFactory(CardShopPlugin plugin) {
+        this.plugin = plugin;
         this.cardUuidKey = new NamespacedKey(plugin, "card_uuid");
         this.cardIdKey = new NamespacedKey(plugin, "card_id");
         this.conditionKey = new NamespacedKey(plugin, "condition");
@@ -73,7 +78,9 @@ public final class ItemFactory {
         lore.add(Msg.plain("ID " + record.uuid().toString().substring(0, 8), NamedTextColor.DARK_GRAY));
         meta.lore(lore);
         meta.setMaxStackSize(1);
-        if (def.rarity().glint()) {
+        if (plugin.settings().itemModels()) {
+            meta.setItemModel(model("card/" + def.id() + "/" + condition.texture()));
+        } else if (def.rarity().glint()) {
             meta.setEnchantmentGlintOverride(true);
         }
         PersistentDataContainer pdc = meta.getPersistentDataContainer();
@@ -144,7 +151,11 @@ public final class ItemFactory {
         lore.add(Msg.plain("ID " + packUuid.toString().substring(0, 8), NamedTextColor.DARK_GRAY));
         meta.lore(lore);
         meta.setMaxStackSize(1);
-        meta.setEnchantmentGlintOverride(true);
+        if (plugin.settings().itemModels()) {
+            meta.setItemModel(model("pack/" + pack.id()));
+        } else {
+            meta.setEnchantmentGlintOverride(true);
+        }
         PersistentDataContainer pdc = meta.getPersistentDataContainer();
         pdc.set(packUuidKey, PersistentDataType.STRING, packUuid.toString());
         pdc.set(packIdKey, PersistentDataType.STRING, pack.id());
@@ -167,6 +178,26 @@ public final class ItemFactory {
     /** True for any item made by this plugin (cards and packs). */
     public boolean isShopItem(ItemStack item) {
         return isCard(item) || isPack(item);
+    }
+
+    /**
+     * Face-down card used in the opening animation (never given to players).
+     *
+     * @param tier null for the normal back, or a rarity name for the glowing "rarity climb" back
+     */
+    public ItemStack cardBack(String tier) {
+        ItemStack item = new ItemStack(CARD_MATERIAL);
+        ItemMeta meta = item.getItemMeta();
+        meta.displayName(Msg.plain("???", NamedTextColor.GRAY));
+        if (plugin.settings().itemModels()) {
+            meta.setItemModel(model("card_back/" + (tier == null ? "normal" : tier.toLowerCase(java.util.Locale.ROOT))));
+        }
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    private static NamespacedKey model(String path) {
+        return new NamespacedKey(MODEL_NAMESPACE, path);
     }
 
     // ---- Helpers ----

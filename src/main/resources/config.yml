@@ -8,45 +8,59 @@ starting-coins: 10000
 buylist-rate: 0.35
 
 opening:
-  # Ticks between each revealed card when opening a pack (20 ticks = 1 second)
-  ticks-between-cards: 14
   # Announce Legendary (and better) pulls to the whole server
   broadcast-legendary: true
+  # Finish the opening automatically if the player doesn't click for this long
+  idle-timeout-seconds: 60
+  # If the floating cards show up mirrored or from the back on your client, set this to 180
+  display-yaw-offset: 0
+
+resource-pack:
+  # true = cards and packs use the CardShop textures. Players need the resource pack
+  # (see README). false = plain paper/book items, e.g. while testing without the pack.
+  item-models: true
 
 # Card condition ("how good in shape it is"), best to worst.
 # weight = how often it rolls (relative), multiplier = effect on value.
 # color = any Minecraft text color name (white, green, aqua, gold, red, gray, ...)
+# texture = how worn the card looks: mint, clean, worn, played or damaged
 conditions:
   mint:
     name: "Mint"
     multiplier: 1.5
     weight: 5
     color: aqua
+    texture: mint
   near_mint:
     name: "Near Mint"
     multiplier: 1.2
     weight: 20
     color: green
+    texture: clean
   excellent:
     name: "Excellent"
     multiplier: 1.0
     weight: 35
     color: dark_green
+    texture: clean
   good:
     name: "Good"
     multiplier: 0.8
     weight: 25
     color: yellow
+    texture: worn
   played:
     name: "Played"
     multiplier: 0.6
     weight: 12
     color: gold
+    texture: played
   damaged:
     name: "Damaged"
     multiplier: 0.3
     weight: 3
     color: red
+    texture: damaged
 
 # Packs. Each slot is one card; the numbers are rarity weights for that slot.
 packs:
