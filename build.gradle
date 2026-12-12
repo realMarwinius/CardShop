@@ -3,7 +3,7 @@ plugins {
 }
 
 group = 'dev.marwinius'
-version = '0.1.0-test'
+version = '0.2.0-test'
 
 repositories {
     mavenCentral()
