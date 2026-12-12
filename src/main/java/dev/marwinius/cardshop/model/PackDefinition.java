@@ -11,8 +11,10 @@ import java.util.Map;
  * @param set   which card set the pack pulls from
  * @param price price in coins
  * @param slots one entry per card in the pack: rarity -> weight
+ * @param level player level needed to buy it
  */
-public record PackDefinition(String id, String name, String set, long price, List<Map<Rarity, Integer>> slots) {
+public record PackDefinition(String id, String name, String set, long price, List<Map<Rarity, Integer>> slots,
+                             int level) {
 
     public int size() {
         return slots.size();

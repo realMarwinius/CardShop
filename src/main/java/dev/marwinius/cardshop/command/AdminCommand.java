@@ -8,6 +8,9 @@ import dev.marwinius.cardshop.model.CardRecord;
 import dev.marwinius.cardshop.model.Condition;
 import dev.marwinius.cardshop.model.PackDefinition;
 import dev.marwinius.cardshop.model.Rarity;
+import dev.marwinius.cardshop.service.BuylistService;
+import dev.marwinius.cardshop.service.Effects;
+import dev.marwinius.cardshop.service.Progress;
 import dev.marwinius.cardshop.service.PackService;
 import dev.marwinius.cardshop.util.Msg;
 import dev.marwinius.cardshop.util.Weighted;
@@ -26,12 +29,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
 
 /** /cardadmin - admin and test tools. */
 public final class AdminCommand implements TabExecutor {
 
     private static final List<String> SUBS = List.of(
-            "givecoins", "setcoins", "givepack", "givecard", "info", "simulate", "preview", "reset", "reload");
+            "givecoins", "setcoins", "givepack", "givecard", "givexp", "finishsales", "info", "simulate",
+            "preview", "reset", "reload");
 
     private final CardShopPlugin plugin;
 
@@ -54,6 +59,8 @@ public final class AdminCommand implements TabExecutor {
             case "simulate" -> simulate(sender, args);
             case "reset" -> reset(sender, args);
             case "preview" -> preview(sender, args);
+            case "givexp" -> giveXp(sender, args);
+            case "finishsales" -> finishSales(sender, args);
             case "reload" -> reload(sender);
             default -> help(sender);
         }
@@ -68,7 +75,9 @@ public final class AdminCommand implements TabExecutor {
         line(sender, "givecard <player> <card> [condition]");
         line(sender, "info", "details of the card/pack in your hand");
         line(sender, "simulate [packs] [pack]", "open packs virtually to test the odds");
-        line(sender, "preview [rarity]", "play the opening animation with a forced best card (gives nothing)");
+        line(sender, "preview <all|rarity|grade|levelup>", "watch animations (gives nothing)");
+        line(sender, "givexp <player> <amount>", "test levels and unlocks");
+        line(sender, "finishsales <player>", "customers buy everything on the shelves now");
         line(sender, "reset <player>", "wipe a player's cards, packs and collection, reset coins");
         line(sender, "reload", "reload config.yml and cards.yml");
     }
@@ -232,7 +241,7 @@ public final class AdminCommand implements TabExecutor {
         Msg.info(sender, "  Status: " + record.status() + ", owner: "
                 + (ownerName == null ? record.owner().toString() : ownerName));
         if (def != null && condition != null) {
-            Msg.info(sender, "  Buylist price: " + Msg.coins(plugin.buylist().price(def, condition)));
+            Msg.info(sender, "  Buylist price: " + Msg.coins(BuylistService.price(def, condition, record.grade(), plugin.settings())));
         }
     }
 
@@ -300,7 +309,7 @@ public final class AdminCommand implements TabExecutor {
         }));
     }
 
-    /** Plays the opening with a chosen rarity as the best card, to test the rarity climb. Gives nothing. */
+    /** Plays animations one after the other, clicking by itself. Sneak + click stops. Gives nothing. */
     private void preview(CommandSender sender, String[] args) {
         if (!(sender instanceof Player player)) {
             Msg.error(sender, "Only players can use this.");
@@ -310,38 +319,103 @@ public final class AdminCommand implements TabExecutor {
             Msg.error(sender, "You're already opening a pack.");
             return;
         }
-        PackDefinition pack = plugin.settings().defaultPack();
-        Rarity forced = args.length >= 2 ? Rarity.parse(args[1]) : Rarity.LEGENDARY;
-        if (forced == null) {
-            Msg.error(sender, "Unknown rarity: " + args[1]);
+        String what = args.length >= 2 ? args[1].toLowerCase(Locale.ROOT) : "all";
+        boolean all = what.equals("all");
+        Rarity wanted = Rarity.parse(what);
+        if (!all && wanted == null && !what.equals("grade") && !what.equals("levelup")) {
+            Msg.error(sender, "Usage: /cardadmin preview <all|rarity|grade|levelup>");
             return;
         }
-        List<CardDefinition> pool = plugin.cards().inSet(pack.set(), forced);
-        if (pool.isEmpty()) {
-            Msg.error(sender, "This pack's set has no " + forced.displayName() + " cards.");
-            return;
-        }
+        Condition condition = plugin.settings().conditions().values().iterator().next();
         List<PackService.Revealed> cards = new ArrayList<>();
-        long now = System.currentTimeMillis();
-        List<PackService.Pull> pulls = PackService.roll(pack, plugin.cards(), plugin.settings(),
-                ThreadLocalRandom.current());
-        // Replace the best pull with the forced rarity, so the climb ends exactly there.
-        int best = 0;
-        for (int i = 1; i < pulls.size(); i++) {
-            if (pulls.get(i).def().rarity().ordinal() >= pulls.get(best).def().rarity().ordinal()) {
-                best = i;
+        for (Rarity rarity : Rarity.values()) {
+            if (!all && rarity != wanted) {
+                continue;
+            }
+            List<CardDefinition> pool = plugin.cards().all().stream().filter(d -> d.rarity() == rarity).toList();
+            if (!pool.isEmpty()) {
+                CardDefinition def = pool.get(ThreadLocalRandom.current().nextInt(pool.size()));
+                cards.add(preview(player, def, condition));
             }
         }
-        pulls.set(best, new PackService.Pull(pool.get(ThreadLocalRandom.current().nextInt(pool.size())),
-                pulls.get(best).condition()));
-        for (PackService.Pull pull : pulls) {
-            CardRecord fake = new CardRecord(UUID.randomUUID(), pull.def().id(), pull.condition().id(),
-                    player.getUniqueId(), CardRecord.ACTIVE, now);
-            cards.add(new PackService.Revealed(fake, pull.def(), pull.condition(),
-                    plugin.buylist().price(pull.def(), pull.condition())));
+        if (wanted != null && cards.isEmpty()) {
+            Msg.error(sender, "There are no " + wanted.displayName() + " cards.");
+            return;
         }
-        Msg.info(sender, "Preview with a " + forced.displayName() + " card. Nothing will be given.");
-        plugin.openings().start(player, player.getUniqueId(), pack, cards, true);
+        List<Consumer<Runnable>> extras = new ArrayList<>();
+        if (all || what.equals("grade")) {
+            CardDefinition def = plugin.cards().all().iterator().next();
+            PackService.Revealed card = preview(player, def, condition);
+            extras.add(done -> {
+                Player now = plugin.getServer().getPlayer(player.getUniqueId());
+                if (now != null) {
+                    Msg.info(now, "Preview: grading");
+                    Effects.grading(plugin, now, plugin.items().createCardPreview(card.def(), condition, 10), 10, done);
+                }
+            });
+        }
+        if (all || what.equals("levelup")) {
+            extras.add(done -> {
+                Player now = plugin.getServer().getPlayer(player.getUniqueId());
+                if (now != null) {
+                    Msg.info(now, "Preview: level up");
+                    Progress.levelUpEffect(plugin, now, 5);
+                    plugin.getServer().getScheduler().runTaskLater(plugin, done, 50L);
+                }
+            });
+        }
+        Msg.info(sender, "Preview started, nothing will be given. Sneak + click stops it.");
+        plugin.openings().preview(player, plugin.settings().defaultPack(), cards, extras);
+    }
+
+    private PackService.Revealed preview(Player player, CardDefinition def, Condition condition) {
+        CardRecord fake = new CardRecord(UUID.randomUUID(), def.id(), condition.id(), player.getUniqueId(),
+                CardRecord.ACTIVE, System.currentTimeMillis(), 0);
+        return new PackService.Revealed(fake, def, condition, plugin.buylist().price(def, condition));
+    }
+
+    private void giveXp(CommandSender sender, String[] args) {
+        if (args.length < 3) {
+            Msg.error(sender, "Usage: /cardadmin givexp <player> <amount>");
+            return;
+        }
+        Player target = online(sender, args[1]);
+        Long amount = parseLong(sender, args[2]);
+        if (target == null || amount == null) {
+            return;
+        }
+        UUID id = target.getUniqueId();
+        var game = plugin.settings().gameplay();
+        Progress.Result result = new Progress.Result();
+        plugin.database().transaction(c -> {
+            Progress.addXp(c, id, Math.max(0, Math.min(amount, 1_000_000L)), game, result);
+            return null;
+        }).whenComplete((ignored, error) -> plugin.sync(() -> {
+            if (error != null) {
+                Msg.error(sender, "Could not give XP.");
+                return;
+            }
+            Msg.ok(sender, "Gave XP to " + target.getName() + ".");
+            Progress.announce(plugin, plugin.getServer().getPlayer(id), result);
+        }));
+    }
+
+    private void finishSales(CommandSender sender, String[] args) {
+        if (args.length < 2) {
+            Msg.error(sender, "Usage: /cardadmin finishsales <player>");
+            return;
+        }
+        Player target = online(sender, args[1]);
+        if (target == null) {
+            return;
+        }
+        UUID id = target.getUniqueId();
+        plugin.database().submit(c -> {
+            Storage.finishListings(c, id, System.currentTimeMillis());
+            return null;
+        });
+        plugin.shop().settle(List.of(id));
+        Msg.ok(sender, "Sold everything on " + target.getName() + "'s shelves.");
     }
 
     private void reset(CommandSender sender, String[] args) {
@@ -415,7 +489,8 @@ public final class AdminCommand implements TabExecutor {
         }
         String sub = args[0].toLowerCase(Locale.ROOT);
         boolean takesPlayer = sub.equals("givecoins") || sub.equals("setcoins")
-                || sub.equals("givepack") || sub.equals("givecard") || sub.equals("reset");
+                || sub.equals("givepack") || sub.equals("givecard") || sub.equals("reset")
+                || sub.equals("givexp") || sub.equals("finishsales");
         if (args.length == 2 && takesPlayer) {
             return Completion.players(plugin, args[1]);
         }
@@ -433,7 +508,7 @@ public final class AdminCommand implements TabExecutor {
             return Completion.matching(args[args.length - 1], plugin.settings().packs().keySet());
         }
         if (args.length == 2 && sub.equals("preview")) {
-            List<String> names = new ArrayList<>();
+            List<String> names = new ArrayList<>(List.of("all", "grade", "levelup"));
             for (Rarity rarity : Rarity.values()) {
                 names.add(rarity.name().toLowerCase(Locale.ROOT));
             }

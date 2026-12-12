@@ -148,14 +148,14 @@ public final class Storage {
 
     public static CardRecord getCard(Connection c, UUID card) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
-                "SELECT card_id, condition_id, owner, status, created_at FROM cards WHERE uuid = ?")) {
+                "SELECT card_id, condition_id, owner, status, created_at, grade FROM cards WHERE uuid = ?")) {
             ps.setString(1, card.toString());
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) {
                     return null;
                 }
                 return new CardRecord(card, rs.getString(1), rs.getString(2), UUID.fromString(rs.getString(3)),
-                        rs.getString(4), rs.getLong(5));
+                        rs.getString(4), rs.getLong(5), rs.getInt(6));
             }
         }
     }
@@ -203,7 +203,7 @@ public final class Storage {
     public static List<CardRecord> undeliveredCards(Connection c, UUID owner, int limit) throws SQLException {
         List<CardRecord> result = new ArrayList<>();
         try (PreparedStatement ps = c.prepareStatement(
-                "SELECT uuid, card_id, condition_id, created_at FROM cards "
+                "SELECT uuid, card_id, condition_id, created_at, grade FROM cards "
                         + "WHERE owner = ? AND status = ? AND delivered = 0 ORDER BY created_at LIMIT ?")) {
             ps.setString(1, owner.toString());
             ps.setString(2, CardRecord.ACTIVE);
@@ -211,7 +211,7 @@ public final class Storage {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     result.add(new CardRecord(UUID.fromString(rs.getString(1)), rs.getString(2), rs.getString(3),
-                            owner, CardRecord.ACTIVE, rs.getLong(4)));
+                            owner, CardRecord.ACTIVE, rs.getLong(4), rs.getInt(5)));
                 }
             }
         }
@@ -240,9 +240,10 @@ public final class Storage {
     /** Test tool: voids all of a player's cards and packs, clears the collection, resets coins. */
     public static void resetPlayer(Connection c, UUID player, long coins) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
-                "UPDATE cards SET status = 'VOID' WHERE owner = ? AND status = ?")) {
+                "UPDATE cards SET status = 'VOID' WHERE owner = ? AND status IN (?, ?)")) {
             ps.setString(1, player.toString());
             ps.setString(2, CardRecord.ACTIVE);
+            ps.setString(3, CardRecord.LISTED);
             ps.executeUpdate();
         }
         try (PreparedStatement ps = c.prepareStatement("UPDATE packs SET status = ? WHERE owner = ? AND status = ?")) {
@@ -255,7 +256,177 @@ public final class Storage {
             ps.setString(1, player.toString());
             ps.executeUpdate();
         }
+        for (String table : new String[]{"progress", "quests", "set_rewards"}) {
+            try (PreparedStatement ps = c.prepareStatement("DELETE FROM " + table + " WHERE player = ?")) {
+                ps.setString(1, player.toString());
+                ps.executeUpdate();
+            }
+        }
+        try (PreparedStatement ps = c.prepareStatement("DELETE FROM listings WHERE owner = ?")) {
+            ps.setString(1, player.toString());
+            ps.executeUpdate();
+        }
         setCoins(c, player, coins);
+    }
+
+    // ---- Card shop listings ----
+
+    /** A card on a shelf: who listed it, what it will pay and when a customer takes it. */
+    public record Listing(UUID card, String cardId, String conditionId, int grade, UUID owner, long price,
+                          long sellsAt) {
+    }
+
+    /** Puts an active card on a shelf. Returns false if it isn't an active card (copy). */
+    public static boolean listCard(Connection c, UUID card, UUID owner, long price, long sellsAt)
+            throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "UPDATE cards SET status = ?, owner = ?, delivered = 1 WHERE uuid = ? AND status = ?")) {
+            ps.setString(1, CardRecord.LISTED);
+            ps.setString(2, owner.toString());
+            ps.setString(3, card.toString());
+            ps.setString(4, CardRecord.ACTIVE);
+            if (ps.executeUpdate() != 1) {
+                return false;
+            }
+        }
+        try (PreparedStatement ps = c.prepareStatement(
+                "INSERT INTO listings (card_uuid, owner, price, sells_at) VALUES (?, ?, ?, ?)")) {
+            ps.setString(1, card.toString());
+            ps.setString(2, owner.toString());
+            ps.setLong(3, price);
+            ps.setLong(4, sellsAt);
+            ps.executeUpdate();
+        }
+        return true;
+    }
+
+    public static List<Listing> listings(Connection c, UUID owner) throws SQLException {
+        List<Listing> result = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT l.card_uuid, k.card_id, k.condition_id, k.grade, l.price, l.sells_at FROM listings l "
+                        + "JOIN cards k ON k.uuid = l.card_uuid WHERE l.owner = ? ORDER BY l.sells_at")) {
+            ps.setString(1, owner.toString());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    result.add(new Listing(UUID.fromString(rs.getString(1)), rs.getString(2), rs.getString(3),
+                            rs.getInt(4), owner, rs.getLong(5), rs.getLong(6)));
+                }
+            }
+        }
+        return result;
+    }
+
+    /** Takes a card off the shelf again. Returns false if it was already sold. */
+    public static boolean unlist(Connection c, UUID card, UUID owner) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("DELETE FROM listings WHERE card_uuid = ? AND owner = ?")) {
+            ps.setString(1, card.toString());
+            ps.setString(2, owner.toString());
+            if (ps.executeUpdate() != 1) {
+                return false;
+            }
+        }
+        try (PreparedStatement ps = c.prepareStatement(
+                "UPDATE cards SET status = ?, delivered = 0 WHERE uuid = ? AND status = ?")) {
+            ps.setString(1, CardRecord.ACTIVE);
+            ps.setString(2, card.toString());
+            ps.setString(3, CardRecord.LISTED);
+            return ps.executeUpdate() == 1;
+        }
+    }
+
+    public static void removeListing(Connection c, UUID card) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("DELETE FROM listings WHERE card_uuid = ?")) {
+            ps.setString(1, card.toString());
+            ps.executeUpdate();
+        }
+    }
+
+    /** Test tool: every listing of this player is bought right away. */
+    public static void finishListings(Connection c, UUID owner, long now) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("UPDATE listings SET sells_at = ? WHERE owner = ?")) {
+            ps.setLong(1, now);
+            ps.setString(2, owner.toString());
+            ps.executeUpdate();
+        }
+    }
+
+    /** Marks a listed card as sold. */
+    public static boolean markListedSold(Connection c, UUID card, long price, long now) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "UPDATE cards SET status = ?, sold_at = ?, sold_for = ? WHERE uuid = ? AND status = ?")) {
+            ps.setString(1, CardRecord.SOLD);
+            ps.setLong(2, now);
+            ps.setLong(3, price);
+            ps.setString(4, card.toString());
+            ps.setString(5, CardRecord.LISTED);
+            return ps.executeUpdate() == 1;
+        }
+    }
+
+    /** Grades an ungraded active card. Returns false if that isn't possible. */
+    public static boolean setGrade(Connection c, UUID card, int grade) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "UPDATE cards SET grade = ? WHERE uuid = ? AND status = ? AND grade = 0")) {
+            ps.setInt(1, grade);
+            ps.setString(2, card.toString());
+            ps.setString(3, CardRecord.ACTIVE);
+            return ps.executeUpdate() == 1;
+        }
+    }
+
+    // ---- Levels, quests, set rewards ----
+
+    public static long getXp(Connection c, UUID player) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT xp FROM progress WHERE player = ?")) {
+            ps.setString(1, player.toString());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getLong(1) : 0;
+            }
+        }
+    }
+
+    public static void setXp(Connection c, UUID player, long xp) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "INSERT INTO progress (player, xp) VALUES (?, ?) ON CONFLICT(player) DO UPDATE SET xp = excluded.xp")) {
+            ps.setString(1, player.toString());
+            ps.setLong(2, xp);
+            ps.executeUpdate();
+        }
+    }
+
+    public static int questCount(Connection c, UUID player, String day, String quest) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT count FROM quests WHERE player = ? AND day = ? AND quest = ?")) {
+            ps.setString(1, player.toString());
+            ps.setString(2, day);
+            ps.setString(3, quest);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        }
+    }
+
+    public static void setQuestCount(Connection c, UUID player, String day, String quest, int count)
+            throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "INSERT INTO quests (player, day, quest, count) VALUES (?, ?, ?, ?) "
+                        + "ON CONFLICT(player, day, quest) DO UPDATE SET count = excluded.count")) {
+            ps.setString(1, player.toString());
+            ps.setString(2, day);
+            ps.setString(3, quest);
+            ps.setInt(4, count);
+            ps.executeUpdate();
+        }
+    }
+
+    /** Returns true the first time only, so every set reward is paid once. */
+    public static boolean claimSetReward(Connection c, UUID player, String set) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "INSERT OR IGNORE INTO set_rewards (player, set_id) VALUES (?, ?)")) {
+            ps.setString(1, player.toString());
+            ps.setString(2, set);
+            return ps.executeUpdate() == 1;
+        }
     }
 
     // ---- Collection ----

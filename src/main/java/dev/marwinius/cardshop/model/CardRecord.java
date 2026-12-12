@@ -12,11 +12,15 @@ import java.util.UUID;
  * @param owner       player who pulled or last sold it
  * @param status      ACTIVE or SOLD
  * @param createdAt   epoch millis
+ * @param grade       0 = not graded, otherwise the grade it got (see "grading" in config.yml)
  */
-public record CardRecord(UUID uuid, String cardId, String conditionId, UUID owner, String status, long createdAt) {
+public record CardRecord(UUID uuid, String cardId, String conditionId, UUID owner, String status, long createdAt,
+                         int grade) {
 
     public static final String ACTIVE = "ACTIVE";
     public static final String SOLD = "SOLD";
+    /** On a shelf in the player's card shop. */
+    public static final String LISTED = "LISTED";
 
     public boolean isActive() {
         return ACTIVE.equals(status);

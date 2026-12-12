@@ -5,15 +5,31 @@ import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
+import org.bukkit.entity.Player;
 
 import java.util.List;
+import java.util.function.Consumer;
 
 /** /cardshop - lists all commands. */
 public final class CardShopCommand implements TabExecutor {
 
+    private final Consumer<Player> menu;
+
+    public CardShopCommand(Consumer<Player> menu) {
+        this.menu = menu;
+    }
+
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (sender instanceof Player player && args.length == 0) {
+            menu.accept(player);
+            return true;
+        }
         sender.sendMessage(Component.text("CardShop - test version", NamedTextColor.GOLD));
+        line(sender, "/cardshop", "main menu");
+        line(sender, "/shop", "your card shop");
+        line(sender, "/grade", "grade the card in your hand");
+        line(sender, "/quests", "daily quests");
         line(sender, "/coins", "your coin balance");
         line(sender, "/pack buy [amount]", "buy packs");
         line(sender, "/pack odds", "see the pack odds");

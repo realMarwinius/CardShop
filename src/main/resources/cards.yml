@@ -1,5 +1,5 @@
-# Card definitions. 24 cards in the "overworld" set for the test version.
-# rarity: COMMON, UNCOMMON, RARE, EPIC, LEGENDARY, MYTHIC
+# Card definitions: overworld, nether, end and ocean sets plus the secret card.
+# rarity: COMMON, UNCOMMON, RARE, EPIC, LEGENDARY, MYTHIC, SECRET
 # value: base value in coins (before condition)
 # icon: the item shown for this card in menus (any Minecraft material)
 cards:
@@ -27,3 +27,48 @@ cards:
   warden:        { number: 22, name: "Warden",        rarity: EPIC, value: 1200, set: overworld, icon: SCULK_CATALYST }
   elder_guardian: { number: 23, name: "Elder Guardian", rarity: EPIC, value: 1200, set: overworld, icon: HEART_OF_THE_SEA }
   golden_apple:  { number: 24, name: "Enchanted Golden Apple", rarity: LEGENDARY, value: 6000, set: overworld, icon: ENCHANTED_GOLDEN_APPLE }
+
+  # ---- nether ----
+  lava_lake: { number: 1, name: "Lava Lake", rarity: COMMON, value: 40, set: nether, icon: LAVA_BUCKET }
+  netherrack: { number: 2, name: "Netherrack Cliffs", rarity: COMMON, value: 40, set: nether, icon: NETHERRACK }
+  soul_fire: { number: 3, name: "Soul Fire", rarity: COMMON, value: 40, set: nether, icon: SOUL_LANTERN }
+  crimson_forest: { number: 4, name: "Crimson Forest", rarity: COMMON, value: 40, set: nether, icon: CRIMSON_FUNGUS }
+  warped_forest: { number: 5, name: "Warped Forest", rarity: COMMON, value: 40, set: nether, icon: WARPED_FUNGUS }
+  glowstone_cluster: { number: 6, name: "Glowstone Cluster", rarity: UNCOMMON, value: 150, set: nether, icon: GLOWSTONE }
+  gold_hoard: { number: 7, name: "Gold Hoard", rarity: UNCOMMON, value: 150, set: nether, icon: GOLD_INGOT }
+  basalt_pillars: { number: 8, name: "Basalt Pillars", rarity: UNCOMMON, value: 150, set: nether, icon: BASALT }
+  nether_portal: { number: 9, name: "Nether Portal", rarity: RARE, value: 600, set: nether, icon: OBSIDIAN }
+  fortress: { number: 10, name: "Lost Fortress", rarity: RARE, value: 600, set: nether, icon: NETHER_BRICKS }
+  ancient_debris: { number: 11, name: "Ancient Debris", rarity: EPIC, value: 2800, set: nether, icon: ANCIENT_DEBRIS }
+  nether_star: { number: 12, name: "Nether Star", rarity: LEGENDARY, value: 14000, set: nether, icon: NETHER_STAR }
+
+  # ---- end ----
+  end_stone: { number: 1, name: "End Stone Isle", rarity: COMMON, value: 100, set: end, icon: END_STONE }
+  chorus_plant: { number: 2, name: "Chorus Plant", rarity: COMMON, value: 100, set: end, icon: CHORUS_FLOWER }
+  ender_pearl: { number: 3, name: "Ender Pearl", rarity: COMMON, value: 100, set: end, icon: ENDER_PEARL }
+  purpur_tower: { number: 4, name: "Purpur Tower", rarity: COMMON, value: 100, set: end, icon: PURPUR_BLOCK }
+  eye_of_ender: { number: 5, name: "Eye of Ender", rarity: UNCOMMON, value: 350, set: end, icon: ENDER_EYE }
+  end_rod: { number: 6, name: "End Rod", rarity: UNCOMMON, value: 350, set: end, icon: END_ROD }
+  shulker_box: { number: 7, name: "Lost Luggage", rarity: UNCOMMON, value: 350, set: end, icon: SHULKER_BOX }
+  end_crystal: { number: 8, name: "End Crystal", rarity: RARE, value: 1400, set: end, icon: END_CRYSTAL }
+  end_gateway: { number: 9, name: "End Gateway", rarity: RARE, value: 1400, set: end, icon: ENDER_CHEST }
+  elytra: { number: 10, name: "Elytra Wings", rarity: EPIC, value: 6000, set: end, icon: ELYTRA }
+  dragon_egg: { number: 11, name: "Dragon Egg", rarity: LEGENDARY, value: 25000, set: end, icon: DRAGON_EGG }
+  the_void: { number: 12, name: "The Void", rarity: MYTHIC, value: 80000, set: end, icon: BLACK_CONCRETE }
+
+  # ---- ocean ----
+  seashell: { number: 1, name: "Seashell", rarity: COMMON, value: 15, set: ocean, icon: NAUTILUS_SHELL }
+  kelp: { number: 2, name: "Kelp Forest", rarity: COMMON, value: 15, set: ocean, icon: KELP }
+  coral: { number: 3, name: "Coral Reef", rarity: COMMON, value: 15, set: ocean, icon: BRAIN_CORAL }
+  anchor: { number: 4, name: "Rusty Anchor", rarity: COMMON, value: 15, set: ocean, icon: IRON_BLOCK }
+  message_bottle: { number: 5, name: "Message in a Bottle", rarity: COMMON, value: 15, set: ocean, icon: GLASS_BOTTLE }
+  sand_castle: { number: 6, name: "Sand Castle", rarity: COMMON, value: 15, set: ocean, icon: SAND }
+  pearl: { number: 7, name: "Deep Pearl", rarity: UNCOMMON, value: 60, set: ocean, icon: SNOWBALL }
+  lighthouse: { number: 8, name: "Lighthouse", rarity: UNCOMMON, value: 60, set: ocean, icon: LANTERN }
+  treasure_map: { number: 9, name: "Treasure Map", rarity: UNCOMMON, value: 60, set: ocean, icon: MAP }
+  shipwreck: { number: 10, name: "Shipwreck", rarity: RARE, value: 220, set: ocean, icon: OAK_BOAT }
+  sunken_chest: { number: 11, name: "Sunken Treasure", rarity: RARE, value: 220, set: ocean, icon: CHEST }
+  trident: { number: 12, name: "Lost Trident", rarity: EPIC, value: 900, set: ocean, icon: TRIDENT }
+
+  # ---- secret: can show up in ANY pack (see "secret:" in config.yml) ----
+  the_glitch: { number: 1, name: "The Glitch", rarity: SECRET, value: 50000, set: secret, icon: ECHO_SHARD }

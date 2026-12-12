@@ -1,5 +1,6 @@
 package dev.marwinius.cardshop.config;
 
+import dev.marwinius.cardshop.model.CardDefinition;
 import dev.marwinius.cardshop.model.Condition;
 import dev.marwinius.cardshop.model.PackDefinition;
 import dev.marwinius.cardshop.model.Rarity;
@@ -27,10 +28,12 @@ public final class Settings {
     private final int idleTimeoutSeconds;
     private final Map<String, Condition> conditions;
     private final Map<String, PackDefinition> packs;
+    private final Gameplay gameplay;
 
     private Settings(long startingCoins, double buylistRate, int ticksBetweenCards, boolean broadcastLegendary,
                      boolean itemModels, float displayYawOffset, int idleTimeoutSeconds,
-                     Map<String, Condition> conditions, Map<String, PackDefinition> packs) {
+                     Map<String, Condition> conditions, Map<String, PackDefinition> packs, Gameplay gameplay) {
+        this.gameplay = gameplay;
         this.itemModels = itemModels;
         this.displayYawOffset = displayYawOffset;
         this.idleTimeoutSeconds = idleTimeoutSeconds;
@@ -133,7 +136,7 @@ public final class Settings {
                 throw new ConfigException("Pack '" + id + "' has no slots");
             }
             packs.put(id, new PackDefinition(id, p.getString("name", id), set, price,
-                    Collections.unmodifiableList(slots)));
+                    Collections.unmodifiableList(slots), Math.max(1, p.getInt("level", 1))));
         }
         if (packs.isEmpty()) {
             throw new ConfigException("config.yml defines no packs");
@@ -142,7 +145,11 @@ public final class Settings {
         float yawOffset = (float) cfg.getDouble("opening.display-yaw-offset", 0);
         int idle = Math.max(10, cfg.getInt("opening.idle-timeout-seconds", 60));
         return new Settings(startingCoins, buylistRate, ticks, broadcast, itemModels, yawOffset, idle,
-                conditions, packs);
+                conditions, packs, Gameplay.load(cfg, cards));
+    }
+
+    public Gameplay gameplay() {
+        return gameplay;
     }
 
     public long startingCoins() {
@@ -207,6 +214,13 @@ public final class Settings {
                         expected += chance * Math.max(1, Math.round(def.baseValue() * condition.multiplier() * buylistRate));
                     }
                 }
+            }
+        }
+        CardDefinition secret = cards.get(gameplay.secretCard());
+        if (secret != null && gameplay.secretOneIn() > 0) {
+            for (Condition condition : conditions.values()) {
+                expected += (double) condition.weight() / conditionTotal / gameplay.secretOneIn()
+                        * secret.baseValue() * condition.multiplier() * buylistRate;
             }
         }
         return expected;

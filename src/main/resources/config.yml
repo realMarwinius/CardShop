@@ -75,9 +75,97 @@ packs:
     name: "Overworld Starter Pack"
     set: overworld
     price: 1000
+    level: 1
     slots:
       - { COMMON: 100 }
       - { COMMON: 100 }
       - { COMMON: 100 }
       - { UNCOMMON: 100 }
       - { RARE: 75, EPIC: 20, LEGENDARY: 5 }
+  ocean_pack:
+    name: "Ocean Pack"
+    set: ocean
+    price: 500
+    level: 1
+    slots:
+      - { COMMON: 100 }
+      - { COMMON: 100 }
+      - { UNCOMMON: 100 }
+      - { RARE: 85, EPIC: 15 }
+  nether_pack:
+    name: "Nether Pack"
+    set: nether
+    price: 2500
+    level: 5
+    slots:
+      - { COMMON: 100 }
+      - { COMMON: 100 }
+      - { COMMON: 100 }
+      - { UNCOMMON: 100 }
+      - { RARE: 72, EPIC: 22, LEGENDARY: 6 }
+  end_pack:
+    name: "End Pack"
+    set: end
+    price: 6000
+    level: 10
+    slots:
+      - { COMMON: 100 }
+      - { COMMON: 100 }
+      - { COMMON: 100 }
+      - { UNCOMMON: 100 }
+      - { RARE: 66, EPIC: 25, LEGENDARY: 8, MYTHIC: 1 }
+
+# The super rare card. Every pack, whatever its type, has a 1 in "one-in-packs" chance
+# that its best card is replaced by this one.
+secret:
+  card: the_glitch
+  one-in-packs: 1000
+
+# Your own card shop (/shop). Put cards on shelves, simulated customers buy them over time.
+# No NPCs or entities: a sale is just a timestamp, so it costs the server next to nothing.
+# value = share of the card value the customer pays, seconds = average wait.
+shop:
+  base-shelves: 3
+  max-shelves: 9
+  # One more shelf every this many levels
+  levels-per-shelf: 2
+  xp-per-sale: 10
+  tiers:
+    quick:   { name: "Quick Sale", value: 0.50, seconds: 120 }
+    fair:    { name: "Fair Price", value: 0.70, seconds: 600 }
+    premium: { name: "Premium",    value: 0.90, seconds: 1800 }
+
+# Grading (/grade with a card in hand). A card can be graded ONCE.
+# fee = share of the card value. weight = chance, multiplier = effect on the value.
+# Keep the average multiplier close to 1.0, otherwise grading prints money (the console warns).
+grading:
+  fee: 0.10
+  min-fee: 25
+  grades:
+    10: { weight: 4,  multiplier: 3.0 }
+    9:  { weight: 11, multiplier: 1.6 }
+    8:  { weight: 30, multiplier: 1.1 }
+    7:  { weight: 30, multiplier: 0.8 }
+    6:  { weight: 17, multiplier: 0.65 }
+    5:  { weight: 8,  multiplier: 0.5 }
+
+progression:
+  # XP for opening a pack = pack price / this
+  coins-per-xp: 10
+  # Total XP needed for level L = this x (L-1) x (L-1)
+  xp-curve: 250
+  # Coins when you reach level L = this x L
+  level-up-coins: 250
+
+# Three quests, new every day. Rewards are paid automatically.
+quests:
+  open_packs: { name: "Open 3 packs",                 goal: 3, coins: 300, xp: 150 }
+  sell_cards: { name: "Sell 5 cards in your shop",    goal: 5, coins: 400, xp: 200 }
+  grade_card: { name: "Grade 1 card",                 goal: 1, coins: 200, xp: 150 }
+
+# Paid once when you have collected every card of a set.
+set-rewards:
+  ocean: 3000
+  overworld: 8000
+  nether: 20000
+  end: 75000

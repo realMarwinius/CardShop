@@ -32,6 +32,7 @@ RARITY = {  # frame, shade, light, pips
     'EPIC':      ('#a347d6', '#7330a0', '#d79bf7', 4),
     'LEGENDARY': ('#e8ad26', '#b37d12', '#fff0a0', 5),
     'MYTHIC':    ('#e0393e', '#a3242a', '#ff9a9c', 6),
+    'SECRET':    ('#14141c', '#ff00c8', '#00f0ff', 7),
 }
 WEAR = ['mint', 'clean', 'worn', 'played', 'damaged']
 OUTLINE = '#1b1b1f'
@@ -58,6 +59,12 @@ def card_front(picture, rarity):
     for i in range(pips):
         img.putpixel((start + i * 2, 25), hexc(frame))
         img.putpixel((start + i * 2 + 1, 25), hexc(shade))
+    if rarity == 'SECRET':
+        # broken frame: coloured scan lines sticking out of the black border
+        for x, y, w, color in [(2, 5, 5, light), (25, 11, 5, shade), (3, 19, 4, shade), (24, 24, 6, light),
+                               (5, 28, 9, light), (16, 1, 10, shade)]:
+            for i in range(w):
+                img.putpixel((x + i, y), hexc(color))
     if rarity in ('LEGENDARY', 'MYTHIC'):
         for (x, y) in [(6, 2), (24, 28), (25, 9), (6, 18)]:
             img.putpixel((x, y), hexc('#ffffff'))
@@ -120,6 +127,9 @@ def card_back(tier):
 
 SET_STYLE = {  # foil colour, shine, mascot card
     'overworld': ('#2f8f4e', '#6fd18f', 'creeper'),
+    'nether':    ('#8a2a20', '#e8611c', 'nether_portal'),
+    'end':       ('#4a2a6a', '#b98cff', 'ender_pearl'),
+    'ocean':     ('#1f6a9a', '#7fd0f0', 'seashell'),
 }
 
 

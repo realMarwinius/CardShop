@@ -86,6 +86,34 @@ public final class Database {
             // Databases from an older build have no "delivered" column. Existing rows count as delivered.
             addColumnIfMissing("cards", "delivered", "INTEGER NOT NULL DEFAULT 1");
             addColumnIfMissing("packs", "delivered", "INTEGER NOT NULL DEFAULT 1");
+            addColumnIfMissing("cards", "grade", "INTEGER NOT NULL DEFAULT 0");
+            st.execute("""
+                    CREATE TABLE IF NOT EXISTS listings (
+                        card_uuid TEXT PRIMARY KEY,
+                        owner     TEXT NOT NULL,
+                        price     INTEGER NOT NULL,
+                        sells_at  INTEGER NOT NULL
+                    )""");
+            st.execute("CREATE INDEX IF NOT EXISTS idx_listings_owner ON listings(owner, sells_at)");
+            st.execute("""
+                    CREATE TABLE IF NOT EXISTS progress (
+                        player TEXT PRIMARY KEY,
+                        xp     INTEGER NOT NULL DEFAULT 0
+                    )""");
+            st.execute("""
+                    CREATE TABLE IF NOT EXISTS quests (
+                        player TEXT NOT NULL,
+                        day    TEXT NOT NULL,
+                        quest  TEXT NOT NULL,
+                        count  INTEGER NOT NULL,
+                        PRIMARY KEY (player, day, quest)
+                    )""");
+            st.execute("""
+                    CREATE TABLE IF NOT EXISTS set_rewards (
+                        player TEXT NOT NULL,
+                        set_id TEXT NOT NULL,
+                        PRIMARY KEY (player, set_id)
+                    )""");
             st.execute("CREATE INDEX IF NOT EXISTS idx_cards_owner ON cards(owner, status, delivered)");
             st.execute("CREATE INDEX IF NOT EXISTS idx_packs_owner ON packs(owner, status, delivered)");
             st.execute("""

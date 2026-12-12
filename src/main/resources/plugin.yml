@@ -2,12 +2,12 @@ name: CardShop
 version: '${version}'
 main: dev.marwinius.cardshop.CardShopPlugin
 api-version: '26.3'
-description: Card Shop Tycoon - core test version (packs, cards, condition, buylist)
+description: Card Shop Tycoon - test version (packs, cards, card shop, grading, quests)
 author: realMarwinius
 
 commands:
   cardshop:
-    description: Shows all CardShop commands.
+    description: Opens the Card Shop menu.
     aliases: [cs]
   coins:
     description: Shows your coin balance.
@@ -22,11 +22,17 @@ commands:
     usage: /sell <hand|all>
   collection:
     description: Shows which cards you have collected.
+  shop:
+    description: Your card shop. Put cards on shelves and sell them.
+  grade:
+    description: Grade the card in your main hand.
+  quests:
+    description: Today's quests.
   claim:
     description: Get cards and packs that are waiting for you (e.g. your inventory was full).
   cardadmin:
     description: Admin and test commands.
-    usage: /cardadmin <givecoins|setcoins|givepack|givecard|info|simulate|preview|reset|reload>
+    usage: /cardadmin <givecoins|setcoins|givepack|givecard|givexp|finishsales|info|simulate|preview|reset|reload>
     permission: cardshop.admin
 
 permissions:

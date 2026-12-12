@@ -71,8 +71,13 @@ public final class ItemFactory {
                 .append(Msg.plain(def.rarity().displayName(), def.rarity().color())));
         lore.add(Msg.plain("Condition: ", NamedTextColor.GRAY)
                 .append(Msg.plain(condition.name(), condition.color())));
+        long value = plugin.buylist().value(def, condition, record.grade(), plugin.settings());
+        if (record.grade() > 0) {
+            lore.add(Msg.plain("Grade: ", NamedTextColor.GRAY)
+                    .append(Msg.plain(record.grade() + "/10", NamedTextColor.AQUA)));
+        }
         lore.add(Msg.plain("Value: ", NamedTextColor.GRAY)
-                .append(Msg.plain(Msg.coins(cardValue(def, condition)) + " coins", NamedTextColor.YELLOW)));
+                .append(Msg.plain(Msg.coins(value) + " coins", NamedTextColor.YELLOW)));
         lore.add(Msg.plain("Buylist price: see /buylist", NamedTextColor.DARK_GRAY));
         lore.add(Component.empty());
         lore.add(Msg.plain("ID " + record.uuid().toString().substring(0, 8), NamedTextColor.DARK_GRAY));
@@ -87,6 +92,18 @@ public final class ItemFactory {
         pdc.set(cardUuidKey, PersistentDataType.STRING, record.uuid().toString());
         pdc.set(cardIdKey, PersistentDataType.STRING, def.id());
         pdc.set(conditionKey, PersistentDataType.STRING, condition.id());
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    /** A card look-alike for admin previews: it has no data, so it is just paper. */
+    public ItemStack createCardPreview(CardDefinition def, Condition condition, int grade) {
+        ItemStack item = new ItemStack(CARD_MATERIAL);
+        ItemMeta meta = item.getItemMeta();
+        meta.displayName(Component.text(def.name() + " " + grade + "/10", def.rarity().color()));
+        if (plugin.settings().itemModels()) {
+            meta.setItemModel(model("card/" + def.id() + "/" + condition.texture()));
+        }
         item.setItemMeta(meta);
         return item;
     }

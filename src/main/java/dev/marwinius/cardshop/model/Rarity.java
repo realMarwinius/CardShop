@@ -9,7 +9,8 @@ public enum Rarity {
     RARE("Rare", NamedTextColor.BLUE, false),
     EPIC("Epic", NamedTextColor.LIGHT_PURPLE, true),
     LEGENDARY("Legendary", NamedTextColor.GOLD, true),
-    MYTHIC("Mythic", NamedTextColor.RED, true);
+    MYTHIC("Mythic", NamedTextColor.RED, true),
+    SECRET("Secret", NamedTextColor.AQUA, true);
 
     private final String displayName;
     private final NamedTextColor color;

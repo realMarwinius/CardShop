@@ -40,6 +40,18 @@ public final class BuylistService {
         return price(def, condition, plugin.settings().buylistRate());
     }
 
+    /** Card value including its grade (0 = ungraded). */
+    public long value(CardDefinition def, Condition condition, int grade, Settings settings) {
+        return Math.max(1, Math.round(def.baseValue() * condition.multiplier()
+                * settings.gameplay().gradeMultiplier(grade)));
+    }
+
+    /** What the buylist pays for a card with this grade. */
+    public static long price(CardDefinition def, Condition condition, int grade, Settings settings) {
+        return Math.max(1, Math.round(def.baseValue() * condition.multiplier()
+                * settings.gameplay().gradeMultiplier(grade) * settings.buylistRate()));
+    }
+
     /** True for Epic-or-better cards, which need a shift-click in the buylist menu. */
     public boolean needsShiftClick(ItemStack item) {
         CardDefinition def = plugin.cards().get(plugin.items().cardId(item));
@@ -128,7 +140,7 @@ public final class BuylistService {
                     result.unknown.add(id);
                     continue;
                 }
-                long value = price(def, condition, settings.buylistRate());
+                long value = price(def, condition, record.grade(), settings);
                 if (!Storage.markCardSold(c, id, playerId, value, now)) {
                     result.fake.add(id);
                     continue;

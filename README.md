@@ -1,45 +1,49 @@
 # CardShop – test version
 
-Core of **Card Shop Tycoon**, a Minecraft server where you open card packs and run a card business.
-This is a **test version**: one pack, 24 cards, card condition and a buylist. Shops, trading and
-everything else from the design doc comes later.
+**Card Shop Tycoon**, a Minecraft server where you open card packs and run a card business.
+This is a **test version**.
 
 - **Server:** Paper 26.3 (Java 25)
 - **Storage:** SQLite file `plugins/CardShop/cardshop.db` (built into Paper, nothing to install)
 
-## What's in it
+> **Updating from 0.2:** delete `plugins/CardShop/config.yml` and `cards.yml` once, so the new defaults are written.
 
-- **1 pack:** *Overworld Starter Pack*, 1,000 coins, 5 cards: 3 Common, 1 Uncommon, 1 Rare-or-better
-  (Rare 75%, Epic 20%, Legendary 5%).
-- **24 cards:** 12 Common, 6 Uncommon, 3 Rare, 2 Epic, 1 Legendary (`cards.yml`).
-- **Condition** ("how good in shape it is"), rolled on every card:
-  Mint 5% (×1.5), Near Mint 20% (×1.2), Excellent 35% (×1.0), Good 25% (×0.8), Played 12% (×0.6), Damaged 3% (×0.3).
-- **Pack opening ("pack burst"):** right-click a pack and it floats in front of you. Every click does one step:
-  1. the pack shakes and bursts into a face-down stack,
-  2. the top card flips from back to front (worst card first, best card last),
-  3. the card slides down into a row and the next one is on top.
-  - **Rarity climb:** a Rare or better card doesn't flip right away. Each click lights its back up one rarity
-    higher (Rare → Epic → Legendary → …) with rising sounds, until it reaches the card's real rarity. The next
-    click flips it.
-  - Sneak + click skips to the end. You can look around but not walk away while opening.
-  - Only you see the floating cards. Legendary pulls are announced to the server.
-- **Textures:** every card has its own pixel-art texture (frame colour = rarity, dots = rarity level).
-  Worse condition shows on the card: worn corners, a crease, a torn corner.
-- **Buylist:** the shop always buys cards back for `base value × condition × 35%`.
-  In the `/buylist` menu, left-click a card in your inventory to sell it (Epic or better: shift-click).
-- **Collection book:** every card you've ever pulled.
-- **Anti-dupe:** every card and pack has its own ID in the database. A copied card can't be sold twice,
-  a copied pack can't be opened twice. Every coin and card movement is written to an audit log.
-- **Nothing gets lost:** if you're offline, dead or your inventory is full when you should get cards or packs,
-  they wait in the database and are handed out on join, respawn or with `/claim`. Nothing is dropped on the ground.
-- **Protection:** cards and packs can't be crafted (also not via hoppers into a crafter), enchanted, smelted
-  or traded to villagers.
+## The game loop
+
+Buy packs → open them → put the good cards on your shelves (or sell instantly) → earn coins and XP →
+unlock more shelves and better packs → complete sets.
+
+| Pack | Price | Level | Cards |
+| --- | --- | --- | --- |
+| Ocean | 500 | 1 | 4 |
+| Overworld Starter | 1,000 | 1 | 5 |
+| Nether | 2,500 | 5 | 5 |
+| End | 6,000 | 10 | 5 (only pack with a Mythic) |
+
+- **Secret card:** every pack has a 1 in 1,000 chance to turn its best card into **The Glitch**.
+- **Your shop** (`/shop`): pick Quick (50%, ~2 min), Fair (70%, ~10 min) or Premium (90%, ~30 min).
+  No NPCs or entities: a sale is a stored timestamp, checked every 10 seconds for online players.
+- **Grading** (`/grade`): once per card, 10% fee, grade 5-10 changes the value.
+- **Quests** (`/quests`): three per day. **Set rewards:** paid once per completed set.
+- **Menus:** `/cardshop` opens everything.
+- **Animations:** bigger for every rarity. Sneak + click skips.
+
+## Also in it
+
+- **Condition** rolled on every card: Mint ×1.5 down to Damaged ×0.3, visible on the texture.
+- **Buylist:** always buys cards back for `value × 35%`.
+- **Anti-dupe:** every card and pack has its own ID in the database; every coin and card movement is logged.
+- **Nothing gets lost:** items wait in the database if you're offline, dead or full (`/claim`).
+- **Protection:** cards and packs can't be crafted, enchanted, smelted or traded to villagers.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `/cardshop` | List of commands |
+| `/cardshop` | Main menu |
+| `/shop` | Your card shop |
+| `/grade` | Grade the card in your hand |
+| `/quests` | Daily quests |
 | `/coins` | Your balance (new players start with 10,000 for testing) |
 | `/pack buy [amount]` | Buy packs |
 | `/pack odds` | Pack odds and condition chances |
@@ -59,7 +63,10 @@ everything else from the design doc comes later.
 | `/cardadmin givecard <player> <card> [condition]` | Create a specific card |
 | `/cardadmin info` | Check the card/pack in your hand against the database |
 | `/cardadmin simulate [packs]` | Open up to 100,000 packs virtually and show the odds and average value |
-| `/cardadmin preview [rarity]` | Play the opening animation with e.g. a Legendary as best card (gives nothing) |
+| `/cardadmin preview all` | Plays every animation in a row, clicking by itself (gives nothing) |
+| `/cardadmin preview <rarity\|grade\|levelup>` | One animation, e.g. `preview secret` |
+| `/cardadmin givexp <player> <amount>` | Test levels and unlocks |
+| `/cardadmin finishsales <player>` | Customers buy everything on the shelves now |
 | `/cardadmin reset <player>` | Test reset: voids their cards and packs, clears collection, resets coins |
 | `/cardadmin reload` | Reload `config.yml` and `cards.yml` |
 
@@ -107,8 +114,11 @@ The jar ends up in `build/libs/`. Put it in your server's `plugins/` folder.
 7. `/cardadmin simulate 10000` → check the odds look right.
 8. Leave the server in the middle of opening a pack → you still have the cards when you rejoin.
 9. Fill your inventory, then buy packs → "items are waiting" message; make space and `/claim`.
-10. `/cardadmin preview legendary` → rarity climb: Rare → Epic → Legendary, then the flip.
-11. `/cardadmin reset <you>` → back to a clean start.
+10. `/cardadmin preview all` → every animation plays; sneak + click stops it.
+11. `/shop` → click a card in your inventory → `/cardadmin finishsales <you>` → coins arrive.
+12. Hold a card, `/grade` → spin, grade, new value on the card. A second `/grade` is refused.
+13. `/cardadmin givexp <you> 6000` → level 5, Nether pack unlocked, more shelves.
+14. `/cardadmin reset <you>` → back to a clean start.
 
 ## Known limits of the test version
 

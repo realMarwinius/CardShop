@@ -3,53 +3,40 @@ package dev.marwinius.cardshop.gui;
 import dev.marwinius.cardshop.CardShopPlugin;
 import dev.marwinius.cardshop.model.CardDefinition;
 import dev.marwinius.cardshop.util.Msg;
-import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Material;
-import org.bukkit.inventory.Inventory;
-import org.bukkit.inventory.InventoryHolder;
-import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
+import org.bukkit.entity.Player;
 
 import java.util.List;
 import java.util.Set;
 
-/** Read-only view of every card a player has ever pulled. */
-public final class CollectionMenu implements InventoryHolder {
+/** Every card you have ever pulled, one set per page. */
+public final class CollectionMenu extends SetMenu {
 
-    private final Inventory inventory;
-
-    public CollectionMenu(CardShopPlugin plugin, String ownerName, Set<String> owned) {
-        int total = plugin.cards().size();
+    public CollectionMenu(CardShopPlugin plugin, Set<String> owned, String wanted) {
+        super(plugin, "Collection", wanted);
+        List<CardDefinition> cards = plugin.cards().inSet(set);
         int have = 0;
-        for (CardDefinition def : plugin.cards().all()) {
-            if (owned.contains(def.id())) {
-                have++;
-            }
-        }
-        this.inventory = plugin.getServer().createInventory(this, 54,
-                Component.text(ownerName + "'s collection (" + have + "/" + total + ")"));
         int slot = 0;
-        for (CardDefinition def : plugin.cards().all()) {
-            if (slot >= 54) {
-                break;
+        for (CardDefinition def : cards) {
+            boolean got = owned.contains(def.id());
+            have += got ? 1 : 0;
+            if (slot >= 45) {
+                continue;
             }
-            if (owned.contains(def.id())) {
-                inventory.setItem(slot++, plugin.items().displayCard(def,
-                        List.of(Msg.plain("Collected", NamedTextColor.GREEN))));
-            } else {
-                ItemStack unknown = new ItemStack(Material.GRAY_STAINED_GLASS_PANE);
-                ItemMeta meta = unknown.getItemMeta();
-                meta.displayName(Msg.plain("#" + def.number() + " ???", NamedTextColor.DARK_GRAY));
-                meta.lore(List.of(Msg.plain("Not collected yet", NamedTextColor.GRAY)));
-                unknown.setItemMeta(meta);
-                inventory.setItem(slot++, unknown);
-            }
+            set(slot++, got
+                    ? plugin.items().displayCard(def, List.of(Msg.plain("Collected", NamedTextColor.GREEN)))
+                    : icon(Material.GRAY_DYE, "#" + def.number() + " ???", NamedTextColor.DARK_GRAY,
+                    lore(null, List.of("Not collected yet"), null)));
         }
+        Long reward = plugin.settings().gameplay().setRewards().get(set);
+        set(51, icon(Material.GOLD_INGOT, capital(set) + ": " + have + "/" + cards.size(), NamedTextColor.GOLD,
+                lore(null, List.of(reward == null ? "No set reward"
+                        : "Set reward: " + Msg.coins(reward) + " coins"), null)));
     }
 
     @Override
-    public Inventory getInventory() {
-        return inventory;
+    protected void open(Player player, String otherSet) {
+        plugin.menus().collection(player, otherSet);
     }
 }

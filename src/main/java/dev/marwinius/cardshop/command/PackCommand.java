@@ -28,6 +28,10 @@ public final class PackCommand implements TabExecutor {
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
+        if (args.length == 0 && sender instanceof Player player) {
+            plugin.menus().packs(player);
+            return true;
+        }
         String sub = args.length == 0 ? "list" : args[0].toLowerCase(Locale.ROOT);
         switch (sub) {
             case "buy" -> {
@@ -109,6 +113,11 @@ public final class PackCommand implements TabExecutor {
                     + percent(condition.weight(), condTotal), condition.color()));
         }
         sender.sendMessage(conditions);
+        int oneIn = plugin.settings().gameplay().secretOneIn();
+        if (oneIn > 0) {
+            sender.sendMessage(Component.text("  Secret card: 1 in " + Msg.coins(oneIn) + " packs",
+                    NamedTextColor.AQUA));
+        }
     }
 
     private static String percent(int part, int total) {

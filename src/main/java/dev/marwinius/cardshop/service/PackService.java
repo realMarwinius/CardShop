@@ -84,6 +84,12 @@ public final class PackService {
             used.add(def.id());
             pulls.add(new Pull(def, Weighted.pick(conditionWeights, random)));
         }
+        // The super rare card replaces the last (best) slot.
+        var game = settings.gameplay();
+        CardDefinition secret = cards.get(game.secretCard());
+        if (secret != null && game.secretOneIn() > 0 && random.nextInt(game.secretOneIn()) == 0) {
+            pulls.set(pulls.size() - 1, new Pull(secret, pulls.getLast().condition()));
+        }
         return pulls;
     }
 
@@ -111,7 +117,11 @@ public final class PackService {
             packIds.add(UUID.randomUUID());
         }
         busy.add(playerId);
+        var game = plugin.settings().gameplay();
         plugin.database().transaction(c -> {
+            if (game.level(Storage.getXp(c, playerId)) < pack.level()) {
+                return BuyResult.LOCKED;
+            }
             long balance = Storage.getCoins(c, playerId);
             if (balance < 0) {
                 return BuyResult.NO_ACCOUNT;
@@ -137,9 +147,11 @@ public final class PackService {
             }
             if (result != BuyResult.OK) {
                 if (online != null) {
-                    Msg.error(online, result == BuyResult.NO_ACCOUNT
-                            ? "Your account isn't ready yet. Rejoin and try again."
-                            : "You need " + Msg.coins(total) + " coins for that.");
+                    Msg.error(online, switch (result) {
+                        case NO_ACCOUNT -> "Your account isn't ready yet. Rejoin and try again.";
+                        case LOCKED -> pack.name() + " unlocks at level " + pack.level() + ".";
+                        default -> "You need " + Msg.coins(total) + " coins for that.";
+                    });
                 }
                 return;
             }
@@ -157,7 +169,7 @@ public final class PackService {
         }));
     }
 
-    private enum BuyResult { OK, NOT_ENOUGH, NO_ACCOUNT }
+    private enum BuyResult { OK, NOT_ENOUGH, NO_ACCOUNT, LOCKED }
 
     // ---- Opening ----
 
@@ -200,6 +212,9 @@ public final class PackService {
         double rate = settings.buylistRate();
         busy.add(playerId);
 
+        Progress.Result progress = new Progress.Result();
+        var game = settings.gameplay();
+
         plugin.database().transaction(c -> {
             long now = System.currentTimeMillis();
             if (!Storage.markPackOpened(c, packUuid, now)) {
@@ -212,7 +227,7 @@ public final class PackService {
             StringBuilder summary = new StringBuilder();
             for (Pull pull : pulls) {
                 CardRecord record = new CardRecord(UUID.randomUUID(), pull.def().id(), pull.condition().id(),
-                        playerId, CardRecord.ACTIVE, now);
+                        playerId, CardRecord.ACTIVE, now, 0);
                 Storage.insertCard(c, record, "pack:" + packUuid);
                 Storage.addToCollection(c, playerId, pull.def().id(), now);
                 revealed.add(new Revealed(record, pull.def(), pull.condition(),
@@ -220,6 +235,9 @@ public final class PackService {
                 summary.append(pull.def().id()).append('/').append(pull.condition().id()).append(' ');
             }
             Storage.audit(c, playerId, "PACK_OPEN", packUuid + " -> " + summary.toString().trim());
+            Progress.addXp(c, playerId, pack.price() / game.coinsPerXp(), game, progress);
+            Progress.quest(c, playerId, dev.marwinius.cardshop.config.Gameplay.QUEST_OPEN, 1, game, progress);
+            Progress.setRewards(c, playerId, cards, game, progress);
             return revealed;
         }).whenComplete((revealed, error) -> plugin.sync(() -> {
             busy.remove(playerId);
@@ -240,7 +258,9 @@ public final class PackService {
                 }
                 return;
             }
-            plugin.openings().start(online, playerId, pack, revealed);
+            // Rewards are told after the reveal, so they don't spoil it.
+            plugin.openings().start(online, playerId, pack, revealed,
+                    () -> Progress.announce(plugin, plugin.getServer().getPlayer(playerId), progress));
         }));
     }
 
@@ -280,7 +300,7 @@ public final class PackService {
         UUID targetId = target.getUniqueId();
         long now = System.currentTimeMillis();
         CardRecord record = new CardRecord(UUID.randomUUID(), def.id(), condition.id(), targetId,
-                CardRecord.ACTIVE, now);
+                CardRecord.ACTIVE, now, 0);
         plugin.database().transaction(c -> {
             Storage.insertCard(c, record, "admin");
             Storage.addToCollection(c, targetId, def.id(), now);

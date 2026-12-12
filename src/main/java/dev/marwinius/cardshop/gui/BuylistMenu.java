@@ -3,62 +3,67 @@ package dev.marwinius.cardshop.gui;
 import dev.marwinius.cardshop.CardShopPlugin;
 import dev.marwinius.cardshop.model.CardDefinition;
 import dev.marwinius.cardshop.util.Msg;
-import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import org.bukkit.Material;
-import org.bukkit.inventory.Inventory;
-import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 
 import java.util.List;
 
 /**
- * Read-only price list. While it is open, clicking a card in your own inventory sells it.
- * The top items are display copies without a UUID, so they can never be sold or taken.
+ * Price list. While it is open, clicking a card in your own inventory sells it.
+ * The shown cards are display copies without a UUID, so they can never be sold or taken.
  */
-public final class BuylistMenu implements InventoryHolder {
+public final class BuylistMenu extends SetMenu {
 
-    public static final int SIZE = 54;
-    public static final int SELL_ALL_SLOT = 49;
-    public static final int MAX_CARDS = 45;
+    private static final int SELL_ALL_SLOT = 53;
 
-    private final Inventory inventory;
-
-    public BuylistMenu(CardShopPlugin plugin) {
-        this.inventory = plugin.getServer().createInventory(this, SIZE,
-                Component.text("Buylist - click your cards to sell"));
+    public BuylistMenu(CardShopPlugin plugin, String wanted) {
+        super(plugin, "Buylist", wanted);
         int slot = 0;
-        for (CardDefinition def : plugin.cards().all()) {
-            if (slot >= MAX_CARDS) {
+        for (CardDefinition def : plugin.cards().inSet(set)) {
+            if (slot >= 45) {
                 break;
             }
-            inventory.setItem(slot++, plugin.items().displayCard(def, plugin.items().priceLines(
+            set(slot++, plugin.items().displayCard(def, plugin.items().priceLines(
                     plugin.settings().conditions().values(), condition -> plugin.buylist().price(def, condition))));
         }
-        inventory.setItem(45, button(Material.BOOK, "How it works", NamedTextColor.YELLOW, List.of(
-                Msg.plain("Left-click a card in YOUR inventory", NamedTextColor.GRAY),
-                Msg.plain("to sell it instantly.", NamedTextColor.GRAY),
-                Msg.plain("Epic or better: shift-click.", NamedTextColor.GRAY),
-                Msg.plain("Better condition = more coins.", NamedTextColor.GRAY),
-                Msg.plain("Rate: " + Math.round(plugin.settings().buylistRate() * 100) + "% of card value",
-                        NamedTextColor.DARK_GRAY))));
-        inventory.setItem(SELL_ALL_SLOT, button(Material.EMERALD, "Sell ALL cards", NamedTextColor.GREEN, List.of(
-                Msg.plain("Sells every card in your inventory", NamedTextColor.GRAY),
-                Msg.plain("(not armor or off-hand).", NamedTextColor.GRAY))));
-    }
-
-    private static ItemStack button(Material material, String name, NamedTextColor color, List<Component> lore) {
-        ItemStack item = new ItemStack(material);
-        ItemMeta meta = item.getItemMeta();
-        meta.displayName(Msg.plain(name, color));
-        meta.lore(lore);
-        item.setItemMeta(meta);
-        return item;
+        set(51, icon(Material.BOOK, "How it works", NamedTextColor.YELLOW, lore(List.of(
+                        "Click a card in YOUR inventory", "to sell it instantly.", "Epic or better: shift-click.",
+                        "Graded cards pay by their grade."),
+                List.of("Rate: " + Math.round(plugin.settings().buylistRate() * 100) + "% of card value"), null)));
+        set(SELL_ALL_SLOT, icon(Material.EMERALD, "Sell ALL cards", NamedTextColor.GREEN, lore(
+                List.of("Every card in your inventory", "(not armor or off-hand)."), null, "sell everything")));
     }
 
     @Override
-    public Inventory getInventory() {
-        return inventory;
+    public void click(Player player, int slot, ClickType click) {
+        if (navigate(player, slot)) {
+            return;
+        }
+        if (slot == SELL_ALL_SLOT && click == ClickType.LEFT) {
+            plugin.buylist().sellAll(player);
+        }
+    }
+
+    @Override
+    public void clickOwn(Player player, int slot, ItemStack item, ClickType click) {
+        // Only plain left/shift-left clicks sell, so a misclick (drop key, number key...) never sells.
+        if (!plugin.items().isCard(item) || (click != ClickType.LEFT && click != ClickType.SHIFT_LEFT)) {
+            return;
+        }
+        if (click == ClickType.LEFT && plugin.buylist().needsShiftClick(item)) {
+            Msg.error(player, "This card is Epic or better. Shift-click to sell it.");
+            return;
+        }
+        ItemStack card = item.clone();
+        player.getInventory().setItem(slot, null);
+        plugin.buylist().sell(player, List.of(card));
+    }
+
+    @Override
+    protected void open(Player player, String otherSet) {
+        plugin.menus().buylist(player, otherSet);
     }
 }

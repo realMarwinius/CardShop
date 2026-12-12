@@ -1,11 +1,10 @@
 package dev.marwinius.cardshop;
 
 import dev.marwinius.cardshop.command.AdminCommand;
-import dev.marwinius.cardshop.command.BuylistCommand;
 import dev.marwinius.cardshop.command.CardShopCommand;
 import dev.marwinius.cardshop.command.CoinsCommand;
 import dev.marwinius.cardshop.command.ClaimCommand;
-import dev.marwinius.cardshop.command.CollectionCommand;
+import dev.marwinius.cardshop.command.MenuCommand;
 import dev.marwinius.cardshop.command.PackCommand;
 import dev.marwinius.cardshop.command.SellCommand;
 import dev.marwinius.cardshop.config.CardRegistry;
@@ -13,6 +12,7 @@ import dev.marwinius.cardshop.config.ConfigException;
 import dev.marwinius.cardshop.config.Settings;
 import dev.marwinius.cardshop.db.Database;
 import dev.marwinius.cardshop.gui.MenuListener;
+import dev.marwinius.cardshop.gui.Menus;
 import dev.marwinius.cardshop.item.ItemFactory;
 import dev.marwinius.cardshop.listener.OpeningListener;
 import dev.marwinius.cardshop.listener.PackListener;
@@ -21,9 +21,11 @@ import dev.marwinius.cardshop.listener.ProtectionListener;
 import dev.marwinius.cardshop.service.BuylistService;
 import dev.marwinius.cardshop.service.DeliveryService;
 import dev.marwinius.cardshop.service.EconomyService;
+import dev.marwinius.cardshop.service.GradingService;
 import dev.marwinius.cardshop.service.PackOpeningManager;
 import dev.marwinius.cardshop.service.PackService;
 import dev.marwinius.cardshop.service.ResourcePackService;
+import dev.marwinius.cardshop.service.ShopService;
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.command.TabExecutor;
@@ -54,6 +56,9 @@ public final class CardShopPlugin extends JavaPlugin {
     private BuylistService buylist;
     private PackOpeningManager openings;
     private ResourcePackService resourcePack;
+    private ShopService shop;
+    private GradingService grading;
+    private Menus menus;
 
     @Override
     public void onEnable() {
@@ -84,6 +89,9 @@ public final class CardShopPlugin extends JavaPlugin {
         economy = new EconomyService(this);
         buylist = new BuylistService(this);
         openings = new PackOpeningManager(this);
+        shop = new ShopService(this);
+        grading = new GradingService(this);
+        menus = new Menus(this);
         packs = new PackService(this);
         resourcePack = new ResourcePackService(this);
 
@@ -93,16 +101,21 @@ public final class CardShopPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new ProtectionListener(this), this);
         getServer().getPluginManager().registerEvents(new MenuListener(this), this);
 
-        bindCommand("cardshop", new CardShopCommand());
+        bindCommand("cardshop", new CardShopCommand(menus::hub));
         bindCommand("coins", new CoinsCommand(this));
         bindCommand("pack", new PackCommand(this));
-        bindCommand("buylist", new BuylistCommand(this));
+        bindCommand("buylist", new MenuCommand(player -> menus.buylist(player, null)));
+        bindCommand("shop", new MenuCommand(player -> menus.shop(player, null)));
+        bindCommand("grade", new MenuCommand(grading::gradeHand));
+        bindCommand("quests", new MenuCommand(menus::quests));
         bindCommand("sell", new SellCommand(this));
-        bindCommand("collection", new CollectionCommand(this));
+        bindCommand("collection", new MenuCommand(player -> menus.collection(player, null)));
         bindCommand("claim", new ClaimCommand(this));
         bindCommand("cardadmin", new AdminCommand(this));
 
         getServer().getScheduler().runTaskTimer(this, this::drainMainThreadQueue, 1L, 1L);
+        // Shop sales: every 10 seconds, pay out what customers have bought
+        getServer().getScheduler().runTaskTimer(this, shop::settleOnline, 200L, 200L);
         resourcePack.load();
 
         // Players already online (e.g. after /reload) need an account too
@@ -143,11 +156,22 @@ public final class CardShopPlugin extends JavaPlugin {
 
     /** Warns in the console if a pack pays out more on the buylist than it costs (free money). */
     public void logExpectedValues() {
+        var game = settings.gameplay();
+        if (game.averageGradeMultiplier() - 1 >= game.gradeFee()) {
+            getLogger().warning("Grading earns coins on average! Raise grading.fee or lower the multipliers.");
+        }
         for (var pack : settings.packs().values()) {
             double expected = settings.expectedBuylistPerPack(pack, cards);
             getLogger().info(String.format(java.util.Locale.US,
                     "%s: price %d, expected buylist payout %.0f (%.0f%%)",
                     pack.id(), pack.price(), expected, expected * 100 / pack.price()));
+            // Best a player can do: sell every card at the most expensive shop price.
+            double bestRate = settings.gameplay().tiers().values().stream()
+                    .mapToDouble(t -> t.value()).max().orElse(0);
+            if (expected / settings.buylistRate() * bestRate >= pack.price()) {
+                getLogger().warning("Pack " + pack.id() + " pays out more in the card shop than it costs! "
+                        + "Lower the shop tier values or raise the price.");
+            }
             if (expected >= pack.price()) {
                 getLogger().warning("Pack " + pack.id() + " pays out more on the buylist than it costs! "
                         + "Players can make infinite coins. Lower buylist-rate or raise the price.");
@@ -222,6 +246,18 @@ public final class CardShopPlugin extends JavaPlugin {
 
     public PackOpeningManager openings() {
         return openings;
+    }
+
+    public ShopService shop() {
+        return shop;
+    }
+
+    public GradingService grading() {
+        return grading;
+    }
+
+    public Menus menus() {
+        return menus;
     }
 
     public ResourcePackService resourcePack() {
