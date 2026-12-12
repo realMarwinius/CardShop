@@ -1,6 +1,7 @@
 package dev.marwinius.cardshop.service;
 
 import dev.marwinius.cardshop.CardShopPlugin;
+import dev.marwinius.cardshop.model.CardRecord;
 import dev.marwinius.cardshop.model.PackDefinition;
 import dev.marwinius.cardshop.model.Rarity;
 import dev.marwinius.cardshop.service.PackService.Revealed;
@@ -865,7 +866,10 @@ public final class PackOpeningManager {
         }
         List<ItemStack> stacks = new ArrayList<>();
         for (Revealed card : o.cards) {
-            stacks.add(plugin.items().createCard(card.record(), card.def(), card.condition()));
+            // Cards for the storage are already there
+            if (!CardRecord.STORED.equals(card.record().status())) {
+                stacks.add(plugin.items().createCard(card.record(), card.def(), card.condition()));
+            }
         }
         plugin.delivery().deliver(player, o.playerId, stacks);
         if (o.after != null && plugin.isEnabled()) {
@@ -876,7 +880,7 @@ public final class PackOpeningManager {
         }
         player.playSound(player.getLocation(), Sound.ENTITY_ITEM_PICKUP, 1f, 0.8f);
         player.sendActionBar(Component.empty());
-        Msg.ok(player, "You pulled:");
+        Msg.ok(player, stacks.isEmpty() ? "You pulled (now in your /storage):" : "You pulled:");
         long total = 0;
         for (int i = o.cards.size() - 1; i >= 0; i--) {
             Revealed card = o.cards.get(i);

@@ -7,6 +7,7 @@ import dev.marwinius.cardshop.command.ClaimCommand;
 import dev.marwinius.cardshop.command.MenuCommand;
 import dev.marwinius.cardshop.command.PackCommand;
 import dev.marwinius.cardshop.command.SellCommand;
+import dev.marwinius.cardshop.config.Boxes;
 import dev.marwinius.cardshop.config.CardRegistry;
 import dev.marwinius.cardshop.config.ConfigException;
 import dev.marwinius.cardshop.config.Settings;
@@ -18,6 +19,11 @@ import dev.marwinius.cardshop.listener.OpeningListener;
 import dev.marwinius.cardshop.listener.PackListener;
 import dev.marwinius.cardshop.listener.PlayerListener;
 import dev.marwinius.cardshop.listener.ProtectionListener;
+import dev.marwinius.cardshop.service.Actions;
+import dev.marwinius.cardshop.service.BattleService;
+import dev.marwinius.cardshop.service.BoxService;
+import dev.marwinius.cardshop.service.StorageService;
+import dev.marwinius.cardshop.service.UpgradeService;
 import dev.marwinius.cardshop.service.BuylistService;
 import dev.marwinius.cardshop.service.DeliveryService;
 import dev.marwinius.cardshop.service.EconomyService;
@@ -44,6 +50,12 @@ public final class CardShopPlugin extends JavaPlugin {
     // volatile: replaced on /cardadmin reload, read from the database thread
     private volatile Settings settings;
     private volatile CardRegistry cards;
+    private volatile Boxes boxes;
+    private Actions actions;
+    private BoxService boxService;
+    private BattleService battles;
+    private UpgradeService upgrades;
+    private StorageService cardStorage;
 
     /** Callbacks from the database thread, run on the main thread every tick (and drained on shutdown). */
     private final Queue<Runnable> mainThreadQueue = new ConcurrentLinkedQueue<>();
@@ -65,6 +77,9 @@ public final class CardShopPlugin extends JavaPlugin {
         saveDefaultConfig();
         if (!new File(getDataFolder(), "cards.yml").exists()) {
             saveResource("cards.yml", false);
+        }
+        if (!new File(getDataFolder(), "boxes.yml").exists()) {
+            saveResource("boxes.yml", false);
         }
         try {
             loadConfigs();
@@ -94,6 +109,11 @@ public final class CardShopPlugin extends JavaPlugin {
         menus = new Menus(this);
         packs = new PackService(this);
         resourcePack = new ResourcePackService(this);
+        actions = new Actions(this);
+        boxService = new BoxService(this);
+        battles = new BattleService(this);
+        upgrades = new UpgradeService(this);
+        cardStorage = new StorageService(this);
 
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
         getServer().getPluginManager().registerEvents(new PackListener(this), this);
@@ -111,6 +131,11 @@ public final class CardShopPlugin extends JavaPlugin {
         bindCommand("sell", new SellCommand(this));
         bindCommand("collection", new MenuCommand(player -> menus.collection(player, null)));
         bindCommand("claim", new ClaimCommand(this));
+        bindCommand("boxes", new MenuCommand(menus::boxes));
+        bindCommand("battle", new MenuCommand(menus::battles));
+        bindCommand("upgrader", new MenuCommand(player -> menus.upgrader(player, 0)));
+        bindCommand("storage", new MenuCommand(player -> menus.storage(player, 0)));
+        bindCommand("upgrades", new MenuCommand(menus::upgrades));
         bindCommand("cardadmin", new AdminCommand(this));
 
         getServer().getScheduler().runTaskTimer(this, this::drainMainThreadQueue, 1L, 1L);
@@ -152,7 +177,10 @@ public final class CardShopPlugin extends JavaPlugin {
         reloadConfig();
         File cardsFile = new File(getDataFolder(), "cards.yml");
         CardRegistry newCards = CardRegistry.load(YamlConfiguration.loadConfiguration(cardsFile));
-        Settings newSettings = Settings.load(getConfig(), newCards);
+        Boxes newBoxes = Boxes.load(YamlConfiguration.loadConfiguration(new File(getDataFolder(), "boxes.yml")),
+                newCards);
+        Settings newSettings = Settings.load(getConfig(), newCards, newBoxes.quests());
+        this.boxes = newBoxes;
         this.cards = newCards;
         this.settings = newSettings;
     }
@@ -162,6 +190,26 @@ public final class CardShopPlugin extends JavaPlugin {
         var game = settings.gameplay();
         if (game.averageGradeMultiplier() - 1 >= game.gradeFee()) {
             getLogger().warning("Grading earns coins on average! Raise grading.fee or lower the multipliers.");
+        }
+        double bestShop = settings.gameplay().tiers().values().stream().mapToDouble(t -> t.value()).max()
+                .orElse(0) * (1 + boxes.amount(Boxes.PRICE, Integer.MAX_VALUE));
+        double mostLuck = boxes.luck(boxes.prestigeMax(), Integer.MAX_VALUE);
+        for (Boxes.Box box : boxes.boxes().values()) {
+            if (!box.paid()) {
+                continue;
+            }
+            // average card value of this box, estimated by rolling it many times
+            var random = new java.util.Random(1);
+            double value = 0;
+            int rolls = 20_000;
+            for (int i = 0; i < rolls; i++) {
+                var pull = BoxService.roll(box, mostLuck, cards, settings, random);
+                value += dev.marwinius.cardshop.item.ItemFactory.cardValue(pull.def(), pull.condition());
+            }
+            if (value / rolls * box.cards() * bestShop >= box.price() * 1.05) {
+                getLogger().warning("Box " + box.id() + " can pay out more than it costs with full luck. "
+                        + "Raise its price in boxes.yml.");
+            }
         }
         for (var pack : settings.packs().values()) {
             double expected = settings.expectedBuylistPerPack(pack, cards);
@@ -213,6 +261,30 @@ public final class CardShopPlugin extends JavaPlugin {
                 getLogger().log(Level.SEVERE, "Error in a CardShop task", e);
             }
         }
+    }
+
+    public Boxes boxes() {
+        return boxes;
+    }
+
+    public Actions actions() {
+        return actions;
+    }
+
+    public BoxService boxService() {
+        return boxService;
+    }
+
+    public BattleService battles() {
+        return battles;
+    }
+
+    public UpgradeService upgrades() {
+        return upgrades;
+    }
+
+    public StorageService cardStorage() {
+        return cardStorage;
     }
 
     public Settings settings() {

@@ -1,6 +1,7 @@
 package dev.marwinius.cardshop.gui;
 
 import dev.marwinius.cardshop.CardShopPlugin;
+import dev.marwinius.cardshop.config.Boxes;
 import dev.marwinius.cardshop.db.Database;
 import dev.marwinius.cardshop.db.Storage;
 import dev.marwinius.cardshop.service.Progress;
@@ -8,6 +9,7 @@ import dev.marwinius.cardshop.service.ShopService;
 import dev.marwinius.cardshop.util.Msg;
 import org.bukkit.entity.Player;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -18,8 +20,12 @@ import java.util.logging.Level;
 /** Opens menus; anything from the database is loaded first. */
 public final class Menus {
 
-    /** Coins, XP and today's quest counts of a player. */
-    public record Profile(long coins, long xp, Map<String, Integer> quests) {
+    /** Coins, XP, today's quest counts and saved stats (keys, prestige, upgrades) of a player. */
+    public record Profile(long coins, long xp, Map<String, Integer> quests, Map<String, Long> stats) {
+
+        public long stat(String name) {
+            return stats.getOrDefault(name, 0L);
+        }
     }
 
     private final CardShopPlugin plugin;
@@ -46,12 +52,18 @@ public final class Menus {
 
     private Database.SqlWork<Profile> profile(UUID id) {
         List<String> ids = plugin.settings().gameplay().quests().stream().map(q -> q.id()).toList();
+        List<String> stat = new ArrayList<>(List.of("keys", "prestige", "free_next", "to_inv"));
+        plugin.boxes().upgrades().keySet().forEach(upgrade -> stat.add("up_" + upgrade));
         return c -> {
             Map<String, Integer> quests = new HashMap<>();
             for (String quest : ids) {
                 quests.put(quest, Storage.questCount(c, id, Progress.today(), quest));
             }
-            return new Profile(Math.max(0, Storage.getCoins(c, id)), Storage.getXp(c, id), quests);
+            Map<String, Long> stats = new HashMap<>();
+            for (String name : stat) {
+                stats.put(name, Storage.getStat(c, id, name));
+            }
+            return new Profile(Math.max(0, Storage.getCoins(c, id)), Storage.getXp(c, id), quests, stats);
         };
     }
 
@@ -63,6 +75,33 @@ public final class Menus {
         load(player, profile(player.getUniqueId()), (p, data) -> new PackMenu(plugin, data));
     }
 
+    public void boxes(Player player) {
+        boxes(player, 1);
+    }
+
+    public void boxes(Player player, int amount) {
+        load(player, profile(player.getUniqueId()), (p, data) -> new BoxesMenu(plugin, data, amount));
+    }
+
+    public void battles(Player player) {
+        player.openInventory(new BattleMenu(plugin, player, null, 1).getInventory());
+    }
+
+    public void upgrades(Player player) {
+        load(player, profile(player.getUniqueId()), (p, data) -> new UpgradesMenu(plugin, data));
+    }
+
+    public void upgrader(Player player, int page) {
+        UUID id = player.getUniqueId();
+        load(player, c -> Storage.storedCards(c, id), (p, stored) -> new UpgraderMenu(plugin, stored, page));
+    }
+
+    public void storage(Player player, int page) {
+        UUID id = player.getUniqueId();
+        load(player, c -> Map.entry(Storage.storedCards(c, id), Storage.getStat(c, id, "to_inv") == 1),
+                (p, data) -> new StorageMenu(plugin, data.getKey(), data.getValue(), page));
+    }
+
     public void quests(Player player) {
         load(player, profile(player.getUniqueId()), (p, data) -> new QuestMenu(plugin, data));
     }
@@ -70,8 +109,11 @@ public final class Menus {
     public void shop(Player player, String tier) {
         UUID id = player.getUniqueId();
         plugin.shop().settle(List.of(id));
+        var boxes = plugin.boxes();
         load(player, c -> new ShopService.View(Storage.listings(c, id),
-                        plugin.settings().gameplay().level(Storage.getXp(c, id))),
+                        plugin.settings().gameplay().level(Storage.getXp(c, id)),
+                        (int) Storage.getStat(c, id, "up_" + Boxes.SHELVES),
+                        boxes.amount(Boxes.PRICE, (int) Storage.getStat(c, id, "up_" + Boxes.PRICE))),
                 (p, view) -> new ShopMenu(plugin, view, tier));
     }
 

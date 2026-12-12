@@ -28,11 +28,22 @@ commands:
     description: Grade the card in your main hand.
   quests:
     description: Today's quests.
+  boxes:
+    description: Free and paid card boxes.
+  battle:
+    description: Box battles against players or the bot.
+    aliases: [battles]
+  upgrader:
+    description: Bet a stored card for a better one.
+  storage:
+    description: Your stored cards.
+  upgrades:
+    description: Shop upgrades and prestige.
   claim:
     description: Get cards and packs that are waiting for you (e.g. your inventory was full).
   cardadmin:
     description: Admin and test commands.
-    usage: /cardadmin <givecoins|setcoins|givepack|givecard|givexp|finishsales|info|simulate|preview|reset|reload>
+    usage: /cardadmin <givecoins|setcoins|givepack|givecard|givexp|finishsales|givekeys|freebox|info|simulate|preview|reset|reload>
     permission: cardshop.admin
 
 permissions:

@@ -75,8 +75,11 @@ public final class Progress {
             if (after >= quest.goal()) {
                 Storage.addCoins(c, player, quest.coins());
                 Storage.audit(c, player, "QUEST_DONE", questId + " +" + quest.coins());
+                if (quest.keys() > 0) {
+                    Storage.setStat(c, player, "keys", Storage.getStat(c, player, "keys") + quest.keys());
+                }
                 out.messages.add("Quest done: " + quest.name() + " (+" + Msg.coins(quest.coins()) + " coins, +"
-                        + quest.xp() + " XP)");
+                        + quest.xp() + " XP" + (quest.keys() > 0 ? ", +" + quest.keys() + " key" : "") + ")");
                 addXp(c, player, quest.xp(), game, out);
             }
         }

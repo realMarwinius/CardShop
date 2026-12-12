@@ -1,0 +1,90 @@
+# Boxes, upgrades, prestige and the upgrader. Separate from config.yml so existing servers get it automatically.
+# weights = how often a rarity drops (relative). Luck makes RARE and better more likely.
+# Prices are set so that even with full luck a box pays back less than it costs on average.
+
+boxes:
+  free:
+    name: "Free Box"
+    icon: CHEST
+    cooldown-minutes: 15
+    cards: 3
+    sets: [overworld, ocean]
+    weights: { COMMON: 700, UNCOMMON: 250, RARE: 45, EPIC: 5 }
+  ocean:
+    name: "Ocean Box"
+    icon: PRISMARINE
+    price: 150
+    sets: [ocean]
+    weights: { COMMON: 600, UNCOMMON: 280, RARE: 100, EPIC: 20 }
+  overworld:
+    name: "Overworld Box"
+    icon: GRASS_BLOCK
+    price: 200
+    sets: [overworld]
+    weights: { COMMON: 600, UNCOMMON: 280, RARE: 90, EPIC: 25, LEGENDARY: 5 }
+  nether:
+    name: "Nether Box"
+    icon: NETHERRACK
+    price: 400
+    level: 5
+    sets: [nether]
+    weights: { COMMON: 600, UNCOMMON: 280, RARE: 90, EPIC: 25, LEGENDARY: 5 }
+  end:
+    name: "End Box"
+    icon: END_STONE
+    price: 950
+    level: 10
+    sets: [end]
+    weights: { COMMON: 600, UNCOMMON: 280, RARE: 90, EPIC: 22, LEGENDARY: 6, MYTHIC: 2 }
+  vault:
+    name: "Vault Box"
+    icon: ENDER_CHEST
+    key: true          # cannot be bought: one key from quests or prestige opens it
+    sets: [overworld, ocean, nether, end]
+    weights: { RARE: 700, EPIC: 230, LEGENDARY: 60, MYTHIC: 10 }
+
+  # Weekly boxes: only one of the boxes in "weekly-rotation" is on sale, it changes every week.
+  high_roller:
+    name: "High Roller Box"
+    icon: GOLD_BLOCK
+    price: 3550
+    sets: [overworld, nether, end]
+    weights: { COMMON: 880, LEGENDARY: 105, MYTHIC: 15 }
+  rare_only:
+    name: "Rare Hunter Box"
+    icon: LAPIS_BLOCK
+    price: 1350
+    sets: [overworld, ocean, nether, end]
+    weights: { RARE: 800, EPIC: 170, LEGENDARY: 30 }
+  deep_end:
+    name: "Deep End Box"
+    icon: PURPUR_BLOCK
+    price: 2450
+    sets: [ocean, end]
+    weights: { UNCOMMON: 700, EPIC: 260, LEGENDARY: 40 }
+
+weekly-rotation: [high_roller, rare_only, deep_end]
+
+# Extra quests for this mode. "keys" are Vault Box keys.
+quests:
+  open_boxes: { name: "Open 5 boxes",        goal: 5, coins: 300, xp: 150, keys: 1 }
+  play_battle: { name: "Play 1 box battle",  goal: 1, coins: 200, xp: 150, keys: 1 }
+
+prestige:
+  level: 10          # level you need; prestiging sets you back to level 1
+  max: 5
+  luck: 0.04         # +4% luck per prestige
+  keys: 3            # keys you get each time
+
+# Shop upgrades. cost = price of level 1, each further level costs that again on top.
+upgrades:
+  luck:    { name: "Lucky Charm",      icon: RABBIT_FOOT, max: 5, cost: 3000, amount: 0.03 }
+  shelves: { name: "Extra Shelf",      icon: ITEM_FRAME,  max: 3, cost: 5000, amount: 1 }
+  speed:   { name: "Advertising",      icon: BELL,        max: 5, cost: 2000, amount: 0.10 }
+  price:   { name: "Nicer Shop",       icon: EMERALD,     max: 3, cost: 6000, amount: 0.03 }
+  timer:   { name: "Free Box Timer",   icon: CLOCK,       max: 5, cost: 1500, amount: 1 }
+
+# Upgrader: chance = card value / target value x (1 - house-edge)
+upgrader:
+  house-edge: 0.10
+  multipliers: [1.5, 2, 5, 10]

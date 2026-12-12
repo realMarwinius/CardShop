@@ -21,36 +21,53 @@ public final class HubMenu extends Menu {
                 "Level: " + level,
                 "XP: " + Msg.coins(profile.xp()) + " / " + Msg.coins(game.xpFor(level + 1)),
                 "Coins: " + Msg.coins(profile.coins()),
-                "Shelves: " + game.shelves(level)), null)));
-        set(20, icon(Material.BOOK, "Card Packs", NamedTextColor.AQUA,
+                "Shelves: " + Math.min(9, game.shelves(level) + (int) profile.stat("up_shelves")),
+                "Prestige: " + profile.stat("prestige"),
+                "Keys: " + profile.stat("keys")), null)));
+        set(20, icon(Material.CHEST, "Card Boxes", NamedTextColor.GOLD,
+                lore(List.of("A free box every few minutes", "and paid boxes."), null, "open boxes")));
+        set(22, icon(Material.IRON_SWORD, "Box Battles", NamedTextColor.RED,
+                lore(List.of("Winner takes all cards.", "Against players or the bot."), null, "battle")));
+        set(24, icon(Material.ANVIL, "Upgrader", NamedTextColor.LIGHT_PURPLE,
+                lore(List.of("Bet a card for a better one."), null, "upgrade a card")));
+        set(28, icon(Material.BOOK, "Card Packs", NamedTextColor.AQUA,
                 lore(List.of("Buy packs and open them."), null, "browse packs")));
-        set(22, icon(Material.CHEST, "My Card Shop", NamedTextColor.GREEN, lore(
+        set(29, icon(Material.ENDER_CHEST, "Storage", NamedTextColor.AQUA,
+                lore(List.of("Your stored cards."), null, "open your storage")));
+        set(30, icon(Material.OAK_SIGN, "My Card Shop", NamedTextColor.GREEN, lore(
                 List.of("Put cards on your shelves.", "Customers buy them over time."), null, "manage shelves")));
-        set(24, icon(Material.WRITABLE_BOOK, "Daily Quests", NamedTextColor.LIGHT_PURPLE,
-                lore(List.of("Three quests, new every day."), null, "view quests")));
-        set(30, icon(Material.EMERALD, "Buylist", NamedTextColor.GREEN,
-                lore(List.of("Sell instantly, for less."), null, "open the buylist")));
-        set(31, icon(Material.SPYGLASS, "Grade a Card", NamedTextColor.YELLOW, lore(
+        set(31, icon(Material.NETHER_STAR, "Upgrades", NamedTextColor.GOLD,
+                lore(List.of("Luck, shelves, prestige."), null, "view upgrades")));
+        set(32, icon(Material.WRITABLE_BOOK, "Daily Quests", NamedTextColor.LIGHT_PURPLE,
+                lore(List.of("New every day. Some give keys."), null, "view quests")));
+        set(33, icon(Material.BOOKSHELF, "Collection", NamedTextColor.GOLD,
+                lore(List.of("Complete sets for big rewards."), null, "view your collection")));
+        set(34, icon(Material.SPYGLASS, "Grade a Card", NamedTextColor.YELLOW, lore(
                 List.of("Hold a card, then click.", "Can raise or lower its value.", "Once per card."),
                 List.of("Fee: " + Math.round(game.gradeFee() * 100) + "% of card value",
                         "Minimum: " + Msg.coins(game.minGradeFee())), "grade the held card")));
-        set(32, icon(Material.BOOKSHELF, "Collection", NamedTextColor.GOLD,
-                lore(List.of("Complete sets for big rewards."), null, "view your collection")));
+        set(40, icon(Material.EMERALD, "Buylist", NamedTextColor.GREEN,
+                lore(List.of("Sell instantly, for less."), null, "open the buylist")));
         set(BACK_SLOT, icon(Material.BARRIER, "Close", NamedTextColor.RED, lore(null, null, "close")));
     }
 
     @Override
     public void click(Player player, int slot, ClickType click) {
         switch (slot) {
-            case 20 -> plugin.menus().packs(player);
-            case 22 -> plugin.menus().shop(player, null);
-            case 24 -> plugin.menus().quests(player);
-            case 30 -> plugin.menus().buylist(player, null);
-            case 31 -> {
+            case 20 -> plugin.menus().boxes(player);
+            case 22 -> plugin.menus().battles(player);
+            case 24 -> plugin.menus().upgrader(player, 0);
+            case 28 -> plugin.menus().packs(player);
+            case 29 -> plugin.menus().storage(player, 0);
+            case 30 -> plugin.menus().shop(player, null);
+            case 31 -> plugin.menus().upgrades(player);
+            case 32 -> plugin.menus().quests(player);
+            case 33 -> plugin.menus().collection(player, null);
+            case 34 -> {
                 player.closeInventory();
                 plugin.grading().gradeHand(player);
             }
-            case 32 -> plugin.menus().collection(player, null);
+            case 40 -> plugin.menus().buylist(player, null);
             case BACK_SLOT -> player.closeInventory();
             default -> {
             }

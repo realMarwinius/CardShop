@@ -29,14 +29,17 @@ public record Gameplay(String secretCard, int secretOneIn,
     }
 
     /** A daily quest. */
-    public record Quest(String id, String name, int goal, long coins, long xp) {
+    public record Quest(String id, String name, int goal, long coins, long xp, int keys) {
     }
 
     public static final String QUEST_OPEN = "open_packs";
     public static final String QUEST_SELL = "sell_cards";
     public static final String QUEST_GRADE = "grade_card";
+    public static final String QUEST_BOXES = "open_boxes";
+    public static final String QUEST_BATTLE = "play_battle";
 
-    static Gameplay load(FileConfiguration cfg, CardRegistry cards) throws ConfigException {
+    static Gameplay load(FileConfiguration cfg, CardRegistry cards, List<Quest> moreQuests)
+            throws ConfigException {
         String secret = cfg.getString("secret.card", "");
         int oneIn = cfg.getInt("secret.one-in-packs", 1000);
         if (!secret.isEmpty() && cards.get(secret) == null) {
@@ -82,9 +85,13 @@ public record Gameplay(String secretCard, int secretOneIn,
         if (q != null) {
             for (String id : q.getKeys(false)) {
                 quests.add(new Quest(id, q.getString(id + ".name", id), Math.max(1, q.getInt(id + ".goal")),
-                        Math.max(0, q.getLong(id + ".coins")), Math.max(0, q.getLong(id + ".xp"))));
+                        Math.max(0, q.getLong(id + ".coins")), Math.max(0, q.getLong(id + ".xp")),
+                        Math.max(0, q.getInt(id + ".keys"))));
             }
         }
+
+        moreQuests.stream().filter(more -> quests.stream().noneMatch(had -> had.id().equals(more.id())))
+                .forEach(quests::add);
 
         Map<String, Long> setRewards = new LinkedHashMap<>();
         ConfigurationSection r = cfg.getConfigurationSection("set-rewards");

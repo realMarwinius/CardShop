@@ -240,10 +240,11 @@ public final class Storage {
     /** Test tool: voids all of a player's cards and packs, clears the collection, resets coins. */
     public static void resetPlayer(Connection c, UUID player, long coins) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
-                "UPDATE cards SET status = 'VOID' WHERE owner = ? AND status IN (?, ?)")) {
+                "UPDATE cards SET status = 'VOID' WHERE owner = ? AND status IN (?, ?, ?)")) {
             ps.setString(1, player.toString());
             ps.setString(2, CardRecord.ACTIVE);
             ps.setString(3, CardRecord.LISTED);
+            ps.setString(4, CardRecord.STORED);
             ps.executeUpdate();
         }
         try (PreparedStatement ps = c.prepareStatement("UPDATE packs SET status = ? WHERE owner = ? AND status = ?")) {
@@ -256,7 +257,7 @@ public final class Storage {
             ps.setString(1, player.toString());
             ps.executeUpdate();
         }
-        for (String table : new String[]{"progress", "quests", "set_rewards"}) {
+        for (String table : new String[]{"progress", "quests", "set_rewards", "player_stats"}) {
             try (PreparedStatement ps = c.prepareStatement("DELETE FROM " + table + " WHERE player = ?")) {
                 ps.setString(1, player.toString());
                 ps.executeUpdate();
@@ -452,6 +453,83 @@ public final class Storage {
             }
         }
         return result;
+    }
+
+    // ---- Stats (keys, prestige, upgrades, settings) ----
+
+    /** 0 if never set. */
+    public static long getStat(Connection c, UUID player, String name) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT value FROM player_stats WHERE player = ? AND name = ?")) {
+            ps.setString(1, player.toString());
+            ps.setString(2, name);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getLong(1) : 0;
+            }
+        }
+    }
+
+    public static void setStat(Connection c, UUID player, String name, long value) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "INSERT INTO player_stats (player, name, value) VALUES (?, ?, ?) "
+                        + "ON CONFLICT(player, name) DO UPDATE SET value = excluded.value")) {
+            ps.setString(1, player.toString());
+            ps.setString(2, name);
+            ps.setLong(3, value);
+            ps.executeUpdate();
+        }
+    }
+
+    // ---- Card storage ----
+
+    public static List<CardRecord> storedCards(Connection c, UUID owner) throws SQLException {
+        List<CardRecord> result = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT uuid, card_id, condition_id, created_at, grade FROM cards "
+                        + "WHERE owner = ? AND status = ? ORDER BY created_at DESC")) {
+            ps.setString(1, owner.toString());
+            ps.setString(2, CardRecord.STORED);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    result.add(new CardRecord(UUID.fromString(rs.getString(1)), rs.getString(2), rs.getString(3),
+                            owner, CardRecord.STORED, rs.getLong(4), rs.getInt(5)));
+                }
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Moves a card from one status to another and marks it as not yet handed out.
+     * With from = null the card must be ACTIVE and it may come from another player (it was traded).
+     */
+    public static boolean changeStatus(Connection c, UUID card, UUID owner, String from, String to)
+            throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "UPDATE cards SET status = ?, owner = ?, delivered = 0 WHERE uuid = ? AND status = ?"
+                        + (from == null ? "" : " AND owner = ?"))) {
+            ps.setString(1, to);
+            ps.setString(2, owner.toString());
+            ps.setString(3, card.toString());
+            ps.setString(4, from == null ? CardRecord.ACTIVE : from);
+            if (from != null) {
+                ps.setString(5, owner.toString());
+            }
+            return ps.executeUpdate() == 1;
+        }
+    }
+
+    public static boolean sellStored(Connection c, UUID card, UUID owner, long price, long now) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "UPDATE cards SET status = ?, sold_at = ?, sold_for = ? WHERE uuid = ? AND owner = ? AND status = ?")) {
+            ps.setString(1, CardRecord.SOLD);
+            ps.setLong(2, now);
+            ps.setLong(3, price);
+            ps.setString(4, card.toString());
+            ps.setString(5, owner.toString());
+            ps.setString(6, CardRecord.STORED);
+            return ps.executeUpdate() == 1;
+        }
     }
 
     // ---- Audit log ----

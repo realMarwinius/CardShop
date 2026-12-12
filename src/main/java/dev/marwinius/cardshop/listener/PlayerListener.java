@@ -56,5 +56,6 @@ public final class PlayerListener implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         // Leaving during a pack opening: give the cards now so nothing is lost.
         plugin.openings().flush(event.getPlayer());
+        plugin.battles().cancel(event.getPlayer().getUniqueId());
     }
 }

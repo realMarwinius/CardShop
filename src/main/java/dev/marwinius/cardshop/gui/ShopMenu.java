@@ -32,9 +32,9 @@ public final class ShopMenu extends Menu {
         Gameplay.Tier chosen = game.tiers().get(tierId);
         this.tier = chosen != null ? chosen : game.tiers().values().iterator().next();
 
-        int open = game.shelves(view.level());
+        int open = Math.min(9, game.shelves(view.level()) + view.extraShelves());
         long now = System.currentTimeMillis();
-        for (int i = 0; i < game.maxShelves() && i < SHELVES.length; i++) {
+        for (int i = 0; i < Math.max(open, game.maxShelves()) && i < SHELVES.length; i++) {
             if (i < view.listings().size()) {
                 Storage.Listing listing = view.listings().get(i);
                 CardDefinition def = plugin.cards().get(listing.cardId());
@@ -56,7 +56,7 @@ public final class ShopMenu extends Menu {
 
         List<String> prices = new ArrayList<>();
         for (Gameplay.Tier t : game.tiers().values()) {
-            prices.add((t == this.tier ? "> " : "  ") + t.name() + ": " + Math.round(t.value() * 100)
+            prices.add((t == this.tier ? "> " : "  ") + t.name() + ": " + Math.round(t.value() * 100 * (1 + view.priceBonus()))
                     + "% value, ~" + Math.max(1, t.seconds() / 60) + " min");
         }
         set(TIER_SLOT, icon(Material.OAK_SIGN, "Price: " + this.tier.name(), NamedTextColor.YELLOW,

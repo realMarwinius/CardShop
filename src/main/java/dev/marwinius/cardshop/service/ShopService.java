@@ -1,6 +1,7 @@
 package dev.marwinius.cardshop.service;
 
 import dev.marwinius.cardshop.CardShopPlugin;
+import dev.marwinius.cardshop.config.Boxes;
 import dev.marwinius.cardshop.config.CardRegistry;
 import dev.marwinius.cardshop.config.Gameplay;
 import dev.marwinius.cardshop.config.Settings;
@@ -34,7 +35,7 @@ public final class ShopService {
     }
 
     /** Everything the shop menu shows. */
-    public record View(List<Storage.Listing> listings, int level) {
+    public record View(List<Storage.Listing> listings, int level, int extraShelves, double priceBonus) {
     }
 
     /** Puts a card that was ALREADY removed from the inventory on a shelf. */
@@ -44,6 +45,7 @@ public final class ShopService {
         Settings settings = plugin.settings();
         CardRegistry cards = plugin.cards();
         Gameplay game = settings.gameplay();
+        var boxes = plugin.boxes();
         // 50% to 150% of the average wait, so sales don't feel like a timer
         long wait = (long) (tier.seconds() * 1000L * (0.5 + ThreadLocalRandom.current().nextDouble()));
         plugin.database().transaction(c -> {
@@ -56,13 +58,17 @@ public final class ShopService {
             if (def == null || condition == null) {
                 return "UNKNOWN";
             }
-            int shelves = game.shelves(game.level(Storage.getXp(c, playerId)));
+            int shelves = Math.min(9, game.shelves(game.level(Storage.getXp(c, playerId)))
+                    + (int) Storage.getStat(c, playerId, "up_" + Boxes.SHELVES));
             if (Storage.listings(c, playerId).size() >= shelves) {
                 return "FULL";
             }
             long value = plugin.buylist().value(def, condition, record.grade(), settings);
-            long price = Math.max(1, Math.round(value * tier.value()));
-            if (!Storage.listCard(c, cardId, playerId, price, System.currentTimeMillis() + wait)) {
+            double bonus = 1 + boxes.amount(Boxes.PRICE, (int) Storage.getStat(c, playerId, "up_" + Boxes.PRICE));
+            double faster = 1 - Math.min(0.8,
+                    boxes.amount(Boxes.SPEED, (int) Storage.getStat(c, playerId, "up_" + Boxes.SPEED)));
+            long price = Math.max(1, Math.round(value * tier.value() * bonus));
+            if (!Storage.listCard(c, cardId, playerId, price, System.currentTimeMillis() + (long) (wait * faster))) {
                 return "That card is a copy or already gone. It has been removed.";
             }
             Storage.audit(c, playerId, "SHOP_LIST", cardId + " " + tier.id() + " for " + price);

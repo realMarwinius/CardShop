@@ -45,7 +45,8 @@ public final class Settings {
         this.packs = Collections.unmodifiableMap(packs);
     }
 
-    public static Settings load(FileConfiguration cfg, CardRegistry cards) throws ConfigException {
+    public static Settings load(FileConfiguration cfg, CardRegistry cards, List<Gameplay.Quest> moreQuests)
+            throws ConfigException {
         long startingCoins = Math.max(0, cfg.getLong("starting-coins", 10000));
         double buylistRate = cfg.getDouble("buylist-rate", 0.35);
         if (buylistRate <= 0 || buylistRate > 1) {
@@ -145,7 +146,7 @@ public final class Settings {
         float yawOffset = (float) cfg.getDouble("opening.display-yaw-offset", 0);
         int idle = Math.max(10, cfg.getInt("opening.idle-timeout-seconds", 60));
         return new Settings(startingCoins, buylistRate, ticks, broadcast, itemModels, yawOffset, idle,
-                conditions, packs, Gameplay.load(cfg, cards));
+                conditions, packs, Gameplay.load(cfg, cards, moreQuests));
     }
 
     public Gameplay gameplay() {

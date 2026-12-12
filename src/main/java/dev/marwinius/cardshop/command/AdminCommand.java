@@ -35,7 +35,7 @@ import java.util.function.Consumer;
 public final class AdminCommand implements TabExecutor {
 
     private static final List<String> SUBS = List.of(
-            "givecoins", "setcoins", "givepack", "givecard", "givexp", "finishsales", "info", "simulate",
+            "givecoins", "setcoins", "givepack", "givecard", "givexp", "finishsales", "givekeys", "freebox", "info", "simulate",
             "preview", "reset", "reload");
 
     private final CardShopPlugin plugin;
@@ -61,6 +61,8 @@ public final class AdminCommand implements TabExecutor {
             case "preview" -> preview(sender, args);
             case "givexp" -> giveXp(sender, args);
             case "finishsales" -> finishSales(sender, args);
+            case "givekeys" -> giveKeys(sender, args);
+            case "freebox" -> freeBox(sender, args);
             case "reload" -> reload(sender);
             default -> help(sender);
         }
@@ -78,6 +80,8 @@ public final class AdminCommand implements TabExecutor {
         line(sender, "preview <all|rarity|grade|levelup>", "watch animations (gives nothing)");
         line(sender, "givexp <player> <amount>", "test levels and unlocks");
         line(sender, "finishsales <player>", "customers buy everything on the shelves now");
+        line(sender, "givekeys <player> <amount>", "test key boxes");
+        line(sender, "freebox <player>", "make the free box ready again");
         line(sender, "reset <player>", "wipe a player's cards, packs and collection, reset coins");
         line(sender, "reload", "reload config.yml and cards.yml");
     }
@@ -451,6 +455,54 @@ public final class AdminCommand implements TabExecutor {
         }));
     }
 
+    private void giveKeys(CommandSender sender, String[] args) {
+        Player target = args.length >= 3 ? plugin.getServer().getPlayerExact(args[1]) : null;
+        int amount = 0;
+        try {
+            amount = args.length >= 3 ? Integer.parseInt(args[2]) : 0;
+        } catch (NumberFormatException ignored) {
+            // shows the usage below
+        }
+        if (target == null || amount < 1 || amount > 1000) {
+            Msg.error(sender, "Usage: /cardadmin givekeys <online player> <1-1000>");
+            return;
+        }
+        var id = target.getUniqueId();
+        int keys = amount;
+        plugin.database().transaction(c -> {
+            Storage.setStat(c, id, "keys", Storage.getStat(c, id, "keys") + keys);
+            Storage.audit(c, id, "KEYS_ADMIN_GIVE", String.valueOf(keys));
+            return null;
+        }).whenComplete((ignored, error) -> plugin.sync(() -> {
+            if (error != null) {
+                Msg.error(sender, "That didn't work, see the console.");
+                plugin.getLogger().severe("Giving keys failed: " + error);
+            } else {
+                Msg.ok(sender, "Gave " + keys + " key(s) to " + target.getName() + ".");
+            }
+        }));
+    }
+
+    private void freeBox(CommandSender sender, String[] args) {
+        Player target = args.length >= 2 ? plugin.getServer().getPlayerExact(args[1]) : null;
+        if (target == null) {
+            Msg.error(sender, "Usage: /cardadmin freebox <online player>");
+            return;
+        }
+        var id = target.getUniqueId();
+        plugin.database().transaction(c -> {
+            Storage.setStat(c, id, "free_next", 0);
+            return null;
+        }).whenComplete((ignored, error) -> plugin.sync(() -> {
+            if (error != null) {
+                Msg.error(sender, "That didn't work, see the console.");
+                plugin.getLogger().severe("Resetting the free box failed: " + error);
+            } else {
+                Msg.ok(sender, target.getName() + "'s free box is ready.");
+            }
+        }));
+    }
+
     private void reload(CommandSender sender) {
         try {
             plugin.loadConfigs();
@@ -490,7 +542,8 @@ public final class AdminCommand implements TabExecutor {
         String sub = args[0].toLowerCase(Locale.ROOT);
         boolean takesPlayer = sub.equals("givecoins") || sub.equals("setcoins")
                 || sub.equals("givepack") || sub.equals("givecard") || sub.equals("reset")
-                || sub.equals("givexp") || sub.equals("finishsales");
+                || sub.equals("givexp") || sub.equals("finishsales")
+                || sub.equals("givekeys") || sub.equals("freebox");
         if (args.length == 2 && takesPlayer) {
             return Completion.players(plugin, args[1]);
         }

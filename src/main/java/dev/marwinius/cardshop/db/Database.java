@@ -114,6 +114,13 @@ public final class Database {
                         set_id TEXT NOT NULL,
                         PRIMARY KEY (player, set_id)
                     )""");
+            st.execute("""
+                    CREATE TABLE IF NOT EXISTS player_stats (
+                        player TEXT NOT NULL,
+                        name   TEXT NOT NULL,
+                        value  INTEGER NOT NULL,
+                        PRIMARY KEY (player, name)
+                    )""");
             st.execute("CREATE INDEX IF NOT EXISTS idx_cards_owner ON cards(owner, status, delivered)");
             st.execute("CREATE INDEX IF NOT EXISTS idx_packs_owner ON packs(owner, status, delivered)");
             st.execute("""

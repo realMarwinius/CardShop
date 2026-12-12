@@ -22,6 +22,11 @@ public record CardRecord(UUID uuid, String cardId, String conditionId, UUID owne
     /** On a shelf in the player's card shop. */
     public static final String LISTED = "LISTED";
 
+    /** In the card storage, not in any inventory. */
+    public static final String STORED = "STORED";
+    /** Bet in the upgrader: gone. */
+    public static final String UPGRADED = "UPGRADED";
+
     public boolean isActive() {
         return ACTIVE.equals(status);
     }

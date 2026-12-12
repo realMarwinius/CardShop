@@ -223,11 +223,12 @@ public final class PackService {
                         packUuid + " status=" + (status == null ? "unknown" : status));
                 return null;
             }
+            boolean toStorage = Storage.getStat(c, playerId, "to_inv") == 0;
             List<Revealed> revealed = new ArrayList<>();
             StringBuilder summary = new StringBuilder();
             for (Pull pull : pulls) {
                 CardRecord record = new CardRecord(UUID.randomUUID(), pull.def().id(), pull.condition().id(),
-                        playerId, CardRecord.ACTIVE, now, 0);
+                        playerId, toStorage ? CardRecord.STORED : CardRecord.ACTIVE, now, 0);
                 Storage.insertCard(c, record, "pack:" + packUuid);
                 Storage.addToCollection(c, playerId, pull.def().id(), now);
                 revealed.add(new Revealed(record, pull.def(), pull.condition(),
