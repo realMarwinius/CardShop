@@ -731,7 +731,7 @@ public final class CustomerService implements Listener {
         Location at = anchor.clone()
                 .add(right.multiply(i % 2 == 0 ? -0.25 : 0.25))
                 .add(front.multiply(high ? -2.5 / 16 : 4.0 / 16))
-                .add(0, high ? 6.9 / 16 : 0, 0);
+                .add(0, high ? 7.3 / 16 : 0.3 / 16, 0);
         at.setYaw(anchor.getYaw());
         return at;
     }
@@ -741,7 +741,10 @@ public final class CustomerService implements Listener {
             setup(d);
             d.setItemStack(item);
             d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
-            d.setTransformation(scaled(0.45f));
+            // leaning back a little against the rack, like in tools/rack_preview.png
+            d.setTransformation(new Transformation(new Vector3f(),
+                    new Quaternionf().rotateX((float) Math.toRadians(-10)), new Vector3f(0.5f, 0.5f, 0.5f),
+                    new Quaternionf()));
         }));
     }
 
