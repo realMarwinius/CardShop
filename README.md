@@ -82,6 +82,15 @@ out more than it costs.
 - `/upgrades`: luck, shelves, faster and richer customers, free box timer, and prestige
 - Admin: `/cardadmin givekeys <player> <amount>`, `/cardadmin freebox <player>`
 
+## Shop in the world (`/shop help`)
+
+Players mark a counter, a door, optional path corners and a card display. Villager customers walk in, look at the
+cards, buy the card that is due, hold it and walk out. Rare and better pulls get a bigger reaction.
+
+Performance: a shop is only active while a player is within `shop-world.view-distance` of its counter. Customers
+have no AI, are moved along the path once per tick, are never saved to the world and are capped
+(`customers-per-shop`, `max-customers`). Without anyone nearby, sales happen in the background as before.
+
 ## Resource pack (card textures)
 
 The textures are in `resourcepack/` (made by `tools/generate_resourcepack.py`). Every push to `main` updates the

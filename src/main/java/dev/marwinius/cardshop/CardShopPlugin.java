@@ -7,6 +7,7 @@ import dev.marwinius.cardshop.command.ClaimCommand;
 import dev.marwinius.cardshop.command.MenuCommand;
 import dev.marwinius.cardshop.command.PackCommand;
 import dev.marwinius.cardshop.command.SellCommand;
+import dev.marwinius.cardshop.command.ShopCommand;
 import dev.marwinius.cardshop.config.Boxes;
 import dev.marwinius.cardshop.config.CardRegistry;
 import dev.marwinius.cardshop.config.ConfigException;
@@ -22,6 +23,7 @@ import dev.marwinius.cardshop.listener.ProtectionListener;
 import dev.marwinius.cardshop.service.Actions;
 import dev.marwinius.cardshop.service.BattleService;
 import dev.marwinius.cardshop.service.BoxService;
+import dev.marwinius.cardshop.service.CustomerService;
 import dev.marwinius.cardshop.service.StorageService;
 import dev.marwinius.cardshop.service.UpgradeService;
 import dev.marwinius.cardshop.service.BuylistService;
@@ -56,6 +58,7 @@ public final class CardShopPlugin extends JavaPlugin {
     private BattleService battles;
     private UpgradeService upgrades;
     private StorageService cardStorage;
+    private CustomerService customers;
 
     /** Callbacks from the database thread, run on the main thread every tick (and drained on shutdown). */
     private final Queue<Runnable> mainThreadQueue = new ConcurrentLinkedQueue<>();
@@ -114,18 +117,20 @@ public final class CardShopPlugin extends JavaPlugin {
         battles = new BattleService(this);
         upgrades = new UpgradeService(this);
         cardStorage = new StorageService(this);
+        customers = new CustomerService(this);
 
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
         getServer().getPluginManager().registerEvents(new PackListener(this), this);
         getServer().getPluginManager().registerEvents(new OpeningListener(this), this);
         getServer().getPluginManager().registerEvents(new ProtectionListener(this), this);
         getServer().getPluginManager().registerEvents(new MenuListener(this), this);
+        getServer().getPluginManager().registerEvents(customers, this);
 
         bindCommand("cardshop", new CardShopCommand(menus::hub));
         bindCommand("coins", new CoinsCommand(this));
         bindCommand("pack", new PackCommand(this));
         bindCommand("buylist", new MenuCommand(player -> menus.buylist(player, null)));
-        bindCommand("shop", new MenuCommand(player -> menus.shop(player, null)));
+        bindCommand("shop", new ShopCommand(this));
         bindCommand("grade", new MenuCommand(grading::gradeHand));
         bindCommand("quests", new MenuCommand(menus::quests));
         bindCommand("sell", new SellCommand(this));
@@ -142,6 +147,7 @@ public final class CardShopPlugin extends JavaPlugin {
         // Shop sales: every 10 seconds, pay out what customers have bought
         getServer().getScheduler().runTaskTimer(this, shop::settleOnline, 200L, 200L);
         resourcePack.load();
+        customers.start();
 
         // Players already online (e.g. after /reload) need an account too
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -156,6 +162,9 @@ public final class CardShopPlugin extends JavaPlugin {
     public void onDisable() {
         if (resourcePack != null) {
             resourcePack.stop();
+        }
+        if (customers != null) {
+            customers.stop();
         }
         if (database != null) {
             // 1. let running database work finish, 2. run its callbacks (hand out items),
@@ -281,6 +290,10 @@ public final class CardShopPlugin extends JavaPlugin {
 
     public UpgradeService upgrades() {
         return upgrades;
+    }
+
+    public CustomerService customers() {
+        return customers;
     }
 
     public StorageService cardStorage() {

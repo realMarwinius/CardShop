@@ -141,6 +141,24 @@ shop:
     fair:    { name: "Fair Price", value: 0.70, seconds: 600 }
     premium: { name: "Premium",    value: 0.90, seconds: 1800 }
 
+# Your card shop in the world (/shop set ...): villager customers walk from your door to your counter and buy
+# your shelf cards. A shop only comes alive while a player is near it, so empty shops cost nothing.
+# Customers have no AI (no pathfinding), are never saved in the world and have a cap per shop and per server.
+shop-world:
+  enabled: true
+  # Worlds where players may place their shop. Empty = every world.
+  worlds: []
+  # A shop is active while any player is this close to its counter
+  view-distance: 32
+  customers-per-shop: 2
+  max-customers: 30
+  # Chance per second that someone comes in just to look around (when no one is buying)
+  browse-chance: 0.04
+  # Blocks per tick (0.12 = normal walking)
+  walk-speed: 0.12
+  # Longest path from door to counter, in blocks
+  max-path-length: 40
+
 # Grading (/grade with a card in hand). A card can be graded ONCE.
 # fee = share of the card value. weight = chance, multiplier = effect on the value.
 # Keep the average multiplier close to 1.0, otherwise grading prints money (the console warns).

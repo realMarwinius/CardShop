@@ -121,6 +121,18 @@ public final class Database {
                         value  INTEGER NOT NULL,
                         PRIMARY KEY (player, name)
                     )""");
+            st.execute("""
+                    CREATE TABLE IF NOT EXISTS shop_spots (
+                        player TEXT NOT NULL,
+                        kind   TEXT NOT NULL,
+                        idx    INTEGER NOT NULL,
+                        world  TEXT NOT NULL,
+                        x      REAL NOT NULL,
+                        y      REAL NOT NULL,
+                        z      REAL NOT NULL,
+                        yaw    REAL NOT NULL,
+                        PRIMARY KEY (player, kind, idx)
+                    )""");
             st.execute("CREATE INDEX IF NOT EXISTS idx_cards_owner ON cards(owner, status, delivered)");
             st.execute("CREATE INDEX IF NOT EXISTS idx_packs_owner ON packs(owner, status, delivered)");
             st.execute("""

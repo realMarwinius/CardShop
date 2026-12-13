@@ -110,7 +110,7 @@ public final class Menus {
         UUID id = player.getUniqueId();
         plugin.shop().settle(List.of(id));
         var boxes = plugin.boxes();
-        load(player, c -> new ShopService.View(Storage.listings(c, id),
+        load(player, c -> new ShopService.View(id, Storage.listings(c, id),
                         plugin.settings().gameplay().level(Storage.getXp(c, id)),
                         (int) Storage.getStat(c, id, "up_" + Boxes.SHELVES),
                         boxes.amount(Boxes.PRICE, (int) Storage.getStat(c, id, "up_" + Boxes.PRICE))),

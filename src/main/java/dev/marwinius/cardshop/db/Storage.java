@@ -532,6 +532,48 @@ public final class Storage {
         }
     }
 
+    // ---- Shop in the world ----
+
+    public record SpotRow(String kind, int index, String world, double x, double y, double z, float yaw) {
+    }
+
+    public static List<SpotRow> loadSpots(Connection c, UUID player) throws SQLException {
+        List<SpotRow> result = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement(
+                "SELECT kind, idx, world, x, y, z, yaw FROM shop_spots WHERE player = ? ORDER BY kind, idx")) {
+            ps.setString(1, player.toString());
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    result.add(new SpotRow(rs.getString(1), rs.getInt(2), rs.getString(3), rs.getDouble(4),
+                            rs.getDouble(5), rs.getDouble(6), rs.getFloat(7)));
+                }
+            }
+        }
+        return result;
+    }
+
+    public static void replaceSpots(Connection c, UUID player, List<SpotRow> rows) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("DELETE FROM shop_spots WHERE player = ?")) {
+            ps.setString(1, player.toString());
+            ps.executeUpdate();
+        }
+        try (PreparedStatement ps = c.prepareStatement(
+                "INSERT INTO shop_spots (player, kind, idx, world, x, y, z, yaw) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")) {
+            for (SpotRow row : rows) {
+                ps.setString(1, player.toString());
+                ps.setString(2, row.kind());
+                ps.setInt(3, row.index());
+                ps.setString(4, row.world());
+                ps.setDouble(5, row.x());
+                ps.setDouble(6, row.y());
+                ps.setDouble(7, row.z());
+                ps.setFloat(8, row.yaw());
+                ps.addBatch();
+            }
+            ps.executeBatch();
+        }
+    }
+
     // ---- Audit log ----
 
     /** Every coin and card movement is written here, so problems can be traced later. */

@@ -508,6 +508,7 @@ public final class AdminCommand implements TabExecutor {
             plugin.loadConfigs();
             plugin.logExpectedValues();
             plugin.resourcePack().load();
+            plugin.customers().loadConfig();
             Msg.ok(sender, "Reloaded: " + plugin.cards().size() + " cards, "
                     + plugin.settings().packs().size() + " pack(s).");
         } catch (ConfigException e) {

@@ -23,7 +23,8 @@ commands:
   collection:
     description: Shows which cards you have collected.
   shop:
-    description: Your card shop. Put cards on shelves and sell them.
+    description: Your card shop. Put cards on shelves; set up a shop in the world for customers.
+    usage: /shop [set door|counter|display] [path add|clear] [test|info|remove]
   grade:
     description: Grade the card in your main hand.
   quests:
@@ -50,6 +51,9 @@ permissions:
   cardshop.admin:
     description: Access to /cardadmin.
     default: op
+  cardshop.shop.place:
+    description: Place a card shop in the world.
+    default: true
   cardshop.coins.others:
     description: See other players' coins.
     default: op

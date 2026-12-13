@@ -14,12 +14,18 @@ import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
+import dev.marwinius.cardshop.model.Rarity;
+
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 
 /**
@@ -35,7 +41,7 @@ public final class ShopService {
     }
 
     /** Everything the shop menu shows. */
-    public record View(List<Storage.Listing> listings, int level, int extraShelves, double priceBonus) {
+    public record View(UUID owner, List<Storage.Listing> listings, int level, int extraShelves, double priceBonus) {
     }
 
     /** Puts a card that was ALREADY removed from the inventory on a shelf. */
@@ -142,6 +148,8 @@ public final class ShopService {
         }
         Gameplay game = plugin.settings().gameplay();
         CardRegistry cards = plugin.cards();
+        Set<UUID> reserved = plugin.customers().reserved();
+        Set<UUID> watched = plugin.customers().watched();
         plugin.database().transaction(c -> {
             Map<UUID, Sales> all = new HashMap<>();
             long now = System.currentTimeMillis();
@@ -151,15 +159,12 @@ public final class ShopService {
                     if (listing.sellsAt() > now) {
                         break; // sorted by time
                     }
-                    Storage.removeListing(c, listing.card());
-                    if (!Storage.markListedSold(c, listing.card(), listing.price(), now)) {
+                    // A customer is on the way: they buy it in the world. After a minute it sells anyway.
+                    if (reserved.contains(listing.card())
+                            || (watched.contains(playerId) && now - listing.sellsAt() < 60_000)) {
                         continue;
                     }
-                    Storage.addCoins(c, playerId, listing.price());
-                    Storage.audit(c, playerId, "SHOP_SALE", listing.card() + " for " + listing.price());
-                    CardDefinition def = cards.get(listing.cardId());
-                    sales.names.add(def == null ? listing.cardId() : def.name());
-                    sales.total += listing.price();
+                    sell(c, playerId, listing, cards, sales, now);
                 }
                 if (!sales.names.isEmpty()) {
                     Progress.addXp(c, playerId, (long) game.xpPerSale() * sales.names.size(), game, sales.progress);
@@ -186,9 +191,68 @@ public final class ShopService {
         }));
     }
 
+    /** Sells one listed card. Returns false if it was already gone. */
+    private static boolean sell(Connection c, UUID playerId, Storage.Listing listing, CardRegistry cards,
+                                Sales sales, long now) throws SQLException {
+        Storage.removeListing(c, listing.card());
+        if (!Storage.markListedSold(c, listing.card(), listing.price(), now)) {
+            return false;
+        }
+        Storage.addCoins(c, playerId, listing.price());
+        Storage.audit(c, playerId, "SHOP_SALE", listing.card() + " for " + listing.price());
+        CardDefinition def = cards.get(listing.cardId());
+        sales.names.add(def == null ? listing.cardId() : def.name());
+        sales.total += listing.price();
+        if (def != null && def.rarity().atLeast(sales.best)) {
+            sales.best = def.rarity();
+        }
+        return true;
+    }
+
+    /** A card a customer in the world bought. */
+    public record Sale(String name, long price, Rarity rarity) {
+    }
+
+    /** A customer at the counter buys this card now. Gives null if it is no longer on a shelf. */
+    public void sellNow(UUID owner, UUID card, Consumer<Sale> then) {
+        Gameplay game = plugin.settings().gameplay();
+        CardRegistry cards = plugin.cards();
+        plugin.database().transaction(c -> {
+            for (Storage.Listing listing : Storage.listings(c, owner)) {
+                if (!listing.card().equals(card)) {
+                    continue;
+                }
+                Sales sales = new Sales();
+                if (!sell(c, owner, listing, cards, sales, System.currentTimeMillis())) {
+                    return null;
+                }
+                Progress.addXp(c, owner, game.xpPerSale(), game, sales.progress);
+                Progress.quest(c, owner, Gameplay.QUEST_SELL, 1, game, sales.progress);
+                return sales;
+            }
+            return null;
+        }).whenComplete((sales, error) -> plugin.sync(() -> {
+            if (error != null) {
+                plugin.getLogger().log(Level.SEVERE, "A customer sale failed for " + owner, error);
+            }
+            if (sales == null || error != null) {
+                then.accept(null);
+                return;
+            }
+            Player online = plugin.getServer().getPlayer(owner);
+            if (online != null) {
+                Msg.ok(online, "A customer bought " + sales.names.getFirst() + " for " + Msg.coins(sales.total)
+                        + " coins.");
+                Progress.announce(plugin, online, sales.progress);
+            }
+            then.accept(new Sale(sales.names.getFirst(), sales.total, sales.best));
+        }));
+    }
+
     private static final class Sales {
         final List<String> names = new ArrayList<>();
         final Progress.Result progress = new Progress.Result();
         long total;
+        Rarity best = Rarity.COMMON;
     }
 }

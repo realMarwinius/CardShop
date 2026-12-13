@@ -21,6 +21,7 @@ public final class ShopMenu extends Menu {
     private static final int[] SHELVES = {19, 20, 21, 22, 23, 24, 25, 30, 32};
     private static final int TIER_SLOT = 40;
     private static final int REFRESH_SLOT = 4;
+    private static final int WORLD_SLOT = 8;
 
     private final ShopService.View view;
     private final Gameplay.Tier tier;
@@ -63,6 +64,10 @@ public final class ShopMenu extends Menu {
         set(TIER_SLOT, icon(Material.OAK_SIGN, "Price: " + this.tier.name(), NamedTextColor.YELLOW,
                 lore(List.of("Used for the next card you list.", "Epic or better: shift-click."), prices,
                         "change price")));
+        set(WORLD_SLOT, icon(Material.VILLAGER_SPAWN_EGG, "Your Shop in the World", NamedTextColor.GREEN, lore(
+                List.of("Build a shop: villager customers", "walk in and buy your shelf cards."),
+                plugin.customers().status(view.owner()),
+                "see how to set it up")));
         set(REFRESH_SLOT, icon(Material.CLOCK, "Refresh", NamedTextColor.AQUA, lore(null, null, "refresh")));
         backButton();
     }
@@ -71,6 +76,9 @@ public final class ShopMenu extends Menu {
     public void click(Player player, int slot, ClickType click) {
         if (slot == BACK_SLOT) {
             plugin.menus().hub(player);
+        } else if (slot == WORLD_SLOT) {
+            player.closeInventory();
+            dev.marwinius.cardshop.command.ShopCommand.help(player);
         } else if (slot == REFRESH_SLOT) {
             plugin.menus().shop(player, tier.id());
         } else if (slot == TIER_SLOT) {

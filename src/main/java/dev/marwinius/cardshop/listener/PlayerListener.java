@@ -21,6 +21,7 @@ public final class PlayerListener implements Listener {
     public void onJoin(PlayerJoinEvent event) {
         plugin.economy().ensureAccount(event.getPlayer());
         plugin.resourcePack().send(event.getPlayer());
+        plugin.customers().load(event.getPlayer().getUniqueId());
         // Hand out anything that was waiting (bought/pulled while offline, full inventory, restart...)
         plugin.delivery().claim(event.getPlayer(), true);
     }
@@ -57,5 +58,6 @@ public final class PlayerListener implements Listener {
         // Leaving during a pack opening: give the cards now so nothing is lost.
         plugin.openings().flush(event.getPlayer());
         plugin.battles().cancel(event.getPlayer().getUniqueId());
+        plugin.customers().unload(event.getPlayer().getUniqueId());
     }
 }

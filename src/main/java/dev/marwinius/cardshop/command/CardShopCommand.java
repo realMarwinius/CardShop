@@ -33,6 +33,7 @@ public final class CardShopCommand implements TabExecutor {
         line(sender, "/storage", "your stored cards");
         line(sender, "/upgrades", "shop upgrades and prestige");
         line(sender, "/shop", "your card shop");
+        line(sender, "/shop help", "build a shop in the world for villager customers");
         line(sender, "/grade", "grade the card in your hand");
         line(sender, "/quests", "daily quests");
         line(sender, "/coins", "your coin balance");
