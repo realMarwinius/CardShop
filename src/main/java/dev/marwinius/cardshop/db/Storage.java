@@ -274,28 +274,32 @@ public final class Storage {
 
     /** A card on a shelf: who listed it, what it will pay and when a customer takes it. */
     public record Listing(UUID card, String cardId, String conditionId, int grade, UUID owner, long price,
-                          long sellsAt) {
+                          long sellsAt, int shelf) {
     }
 
-    /** Puts an active card on a shelf. Returns false if it isn't an active card (copy). */
-    public static boolean listCard(Connection c, UUID card, UUID owner, long price, long sellsAt)
+    /** Puts an active card, or a card from the owner's storage, on a shelf. Returns false if it can't (copy). */
+    public static boolean listCard(Connection c, UUID card, UUID owner, long price, long sellsAt, int shelf)
             throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
-                "UPDATE cards SET status = ?, owner = ?, delivered = 1 WHERE uuid = ? AND status = ?")) {
+                "UPDATE cards SET status = ?, owner = ?, delivered = 1 WHERE uuid = ? "
+                        + "AND (status = ? OR (status = ? AND owner = ?))")) {
             ps.setString(1, CardRecord.LISTED);
             ps.setString(2, owner.toString());
             ps.setString(3, card.toString());
             ps.setString(4, CardRecord.ACTIVE);
+            ps.setString(5, CardRecord.STORED);
+            ps.setString(6, owner.toString());
             if (ps.executeUpdate() != 1) {
                 return false;
             }
         }
         try (PreparedStatement ps = c.prepareStatement(
-                "INSERT INTO listings (card_uuid, owner, price, sells_at) VALUES (?, ?, ?, ?)")) {
+                "INSERT INTO listings (card_uuid, owner, price, sells_at, shelf) VALUES (?, ?, ?, ?, ?)")) {
             ps.setString(1, card.toString());
             ps.setString(2, owner.toString());
             ps.setLong(3, price);
             ps.setLong(4, sellsAt);
+            ps.setInt(5, shelf);
             ps.executeUpdate();
         }
         return true;
@@ -304,13 +308,13 @@ public final class Storage {
     public static List<Listing> listings(Connection c, UUID owner) throws SQLException {
         List<Listing> result = new ArrayList<>();
         try (PreparedStatement ps = c.prepareStatement(
-                "SELECT l.card_uuid, k.card_id, k.condition_id, k.grade, l.price, l.sells_at FROM listings l "
+                "SELECT l.card_uuid, k.card_id, k.condition_id, k.grade, l.price, l.sells_at, l.shelf FROM listings l "
                         + "JOIN cards k ON k.uuid = l.card_uuid WHERE l.owner = ? ORDER BY l.sells_at")) {
             ps.setString(1, owner.toString());
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     result.add(new Listing(UUID.fromString(rs.getString(1)), rs.getString(2), rs.getString(3),
-                            rs.getInt(4), owner, rs.getLong(5), rs.getLong(6)));
+                            rs.getInt(4), owner, rs.getLong(5), rs.getLong(6), rs.getInt(7)));
                 }
             }
         }
@@ -318,7 +322,7 @@ public final class Storage {
     }
 
     /** Takes a card off the shelf again. Returns false if it was already sold. */
-    public static boolean unlist(Connection c, UUID card, UUID owner) throws SQLException {
+    public static boolean unlist(Connection c, UUID card, UUID owner, boolean toStorage) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement("DELETE FROM listings WHERE card_uuid = ? AND owner = ?")) {
             ps.setString(1, card.toString());
             ps.setString(2, owner.toString());
@@ -328,7 +332,7 @@ public final class Storage {
         }
         try (PreparedStatement ps = c.prepareStatement(
                 "UPDATE cards SET status = ?, delivered = 0 WHERE uuid = ? AND status = ?")) {
-            ps.setString(1, CardRecord.ACTIVE);
+            ps.setString(1, toStorage ? CardRecord.STORED : CardRecord.ACTIVE);
             ps.setString(2, card.toString());
             ps.setString(3, CardRecord.LISTED);
             return ps.executeUpdate() == 1;

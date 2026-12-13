@@ -24,7 +24,7 @@ commands:
     description: Shows which cards you have collected.
   shop:
     description: Your card shop. Put cards on shelves; set up a shop in the world for customers.
-    usage: /shop [set door|counter|display] [path add|clear] [test|info|remove]
+    usage: /shop [set door|counter|display] [shelf add|clear] [path add|clear] [test|info|remove]
   grade:
     description: Grade the card in your main hand.
   quests:

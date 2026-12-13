@@ -102,6 +102,13 @@ public final class Menus {
                 (p, data) -> new StorageMenu(plugin, data.getKey(), data.getValue(), page));
     }
 
+    /** Pick a card for one shelf. */
+    public void shelf(Player player, int shelf, String tier, boolean fromWorld) {
+        UUID id = player.getUniqueId();
+        load(player, c -> Storage.storedCards(c, id),
+                (p, stored) -> new ShelfMenu(plugin, stored, shelf, tier, fromWorld, 0));
+    }
+
     public void quests(Player player) {
         load(player, profile(player.getUniqueId()), (p, data) -> new QuestMenu(plugin, data));
     }

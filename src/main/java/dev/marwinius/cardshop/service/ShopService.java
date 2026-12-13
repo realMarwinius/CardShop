@@ -44,10 +44,13 @@ public final class ShopService {
     public record View(UUID owner, List<Storage.Listing> listings, int level, int extraShelves, double priceBonus) {
     }
 
-    /** Puts a card that was ALREADY removed from the inventory on a shelf. */
+    /** Puts a card that was ALREADY removed from the inventory on the first free shelf. */
     public void list(Player player, ItemStack card, Gameplay.Tier tier, Runnable then) {
-        UUID playerId = player.getUniqueId();
-        UUID cardId = plugin.items().cardUuid(card);
+        list(player.getUniqueId(), plugin.items().cardUuid(card), tier, -1, card, then);
+    }
+
+    /** Puts an inventory card (already removed) or a stored card (item = null) on a given shelf (-1 = any). */
+    public void list(UUID playerId, UUID cardId, Gameplay.Tier tier, int shelf, ItemStack item, Runnable then) {
         Settings settings = plugin.settings();
         CardRegistry cards = plugin.cards();
         Gameplay game = settings.gameplay();
@@ -55,67 +58,117 @@ public final class ShopService {
         // 50% to 150% of the average wait, so sales don't feel like a timer
         long wait = (long) (tier.seconds() * 1000L * (0.5 + ThreadLocalRandom.current().nextDouble()));
         plugin.database().transaction(c -> {
-            CardRecord record = Storage.getCard(c, cardId);
-            if (record == null || !record.isActive()) {
-                return "That card is a copy or already gone. It has been removed.";
+            CardRecord record = cardId == null ? null : Storage.getCard(c, cardId);
+            boolean usable = record != null && (record.isActive()
+                    || (CardRecord.STORED.equals(record.status()) && record.owner().equals(playerId)));
+            if (!usable) {
+                return "That card is a copy or already gone.";
             }
             CardDefinition def = cards.get(record.cardId());
             Condition condition = settings.condition(record.conditionId());
             if (def == null || condition == null) {
                 return "UNKNOWN";
             }
-            int shelves = Math.min(9, game.shelves(game.level(Storage.getXp(c, playerId)))
-                    + (int) Storage.getStat(c, playerId, "up_" + Boxes.SHELVES));
-            if (Storage.listings(c, playerId).size() >= shelves) {
+            int open = openShelves(c, playerId, game);
+            List<Storage.Listing> listings = Storage.listings(c, playerId);
+            Storage.Listing[] slots = slots(listings);
+            int slot = shelf;
+            if (slot >= open) {
+                return "LOCKED";
+            }
+            if (slot >= 0 && slots[slot] != null) {
+                return "TAKEN";
+            }
+            if (slot < 0) {
+                for (int i = 0; i < open && slot < 0; i++) {
+                    if (slots[i] == null) {
+                        slot = i;
+                    }
+                }
+            }
+            if (slot < 0 || listings.size() >= open) {
                 return "FULL";
             }
-            long value = plugin.buylist().value(def, condition, record.grade(), settings);
             double bonus = 1 + boxes.amount(Boxes.PRICE, (int) Storage.getStat(c, playerId, "up_" + Boxes.PRICE));
             double faster = 1 - Math.min(0.8,
                     boxes.amount(Boxes.SPEED, (int) Storage.getStat(c, playerId, "up_" + Boxes.SPEED)));
+            long value = plugin.buylist().value(def, condition, record.grade(), settings);
             long price = Math.max(1, Math.round(value * tier.value() * bonus));
-            if (!Storage.listCard(c, cardId, playerId, price, System.currentTimeMillis() + (long) (wait * faster))) {
-                return "That card is a copy or already gone. It has been removed.";
+            if (!Storage.listCard(c, cardId, playerId, price, System.currentTimeMillis() + (long) (wait * faster),
+                    slot)) {
+                return "That card is a copy or already gone.";
             }
-            Storage.audit(c, playerId, "SHOP_LIST", cardId + " " + tier.id() + " for " + price);
+            Storage.audit(c, playerId, "SHOP_LIST", cardId + " " + tier.id() + " for " + price + " shelf " + slot);
             return "";
         }).whenComplete((problem, error) -> plugin.sync(() -> {
             Player online = plugin.getServer().getPlayer(playerId);
-            boolean giveBack = error != null || "FULL".equals(problem) || "UNKNOWN".equals(problem);
+            boolean giveBack = error != null || List.of("FULL", "UNKNOWN", "LOCKED", "TAKEN").contains(problem);
             if (error != null) {
                 plugin.getLogger().log(Level.SEVERE, "Listing a card failed for " + playerId, error);
             }
-            if (giveBack) {
-                plugin.delivery().deliver(online, playerId, List.of(card));
+            if (giveBack && item != null) {
+                plugin.delivery().deliver(online, playerId, List.of(item));
             }
             if (online == null) {
                 return;
             }
             if (error != null) {
                 Msg.error(online, "Something went wrong. Your card was given back.");
-            } else if ("FULL".equals(problem)) {
-                Msg.error(online, "All your shelves are full. Level up for more.");
-            } else if ("UNKNOWN".equals(problem)) {
-                Msg.error(online, "That card no longer exists in the config.");
             } else if (!problem.isEmpty()) {
-                Msg.error(online, problem);
+                Msg.error(online, switch (problem) {
+                    case "FULL" -> "All your shelves are full. Level up or buy Extra Shelf in /upgrades.";
+                    case "LOCKED" -> "That shelf is locked. Level up or buy Extra Shelf in /upgrades.";
+                    case "TAKEN" -> "That shelf already has a card.";
+                    case "UNKNOWN" -> "That card no longer exists in the config.";
+                    default -> problem;
+                });
             } else {
                 online.playSound(online.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 1f, 1.3f);
+                Msg.ok(online, "Card is on the shelf. A customer will buy it soon.");
             }
             then.run();
         }));
     }
 
-    /** Takes a card off the shelf and hands it back. */
+    /** How many shelves a player has: from their level plus the Extra Shelf upgrade, at most 9. */
+    public static int openShelves(Connection c, UUID player, Gameplay game) throws SQLException {
+        return Math.min(9, game.shelves(game.level(Storage.getXp(c, player)))
+                + (int) Storage.getStat(c, player, "up_" + Boxes.SHELVES));
+    }
+
+    /** Which listing is on which of the 9 shelves. Cards without a shelf fill the first free ones. */
+    public static Storage.Listing[] slots(List<Storage.Listing> listings) {
+        Storage.Listing[] result = new Storage.Listing[9];
+        List<Storage.Listing> rest = new ArrayList<>();
+        for (Storage.Listing listing : listings) {
+            if (listing.shelf() >= 0 && listing.shelf() < 9 && result[listing.shelf()] == null) {
+                result[listing.shelf()] = listing;
+            } else {
+                rest.add(listing);
+            }
+        }
+        for (Storage.Listing listing : rest) {
+            for (int i = 0; i < 9; i++) {
+                if (result[i] == null) {
+                    result[i] = listing;
+                    break;
+                }
+            }
+        }
+        return result;
+    }
+
+    /** Takes a card off the shelf: back into storage, or the inventory if that is where new cards go. */
     public void unlist(Player player, UUID card, Runnable then) {
         UUID playerId = player.getUniqueId();
         plugin.database().transaction(c -> {
-            boolean ok = Storage.unlist(c, card, playerId);
-            if (ok) {
-                Storage.audit(c, playerId, "SHOP_UNLIST", card.toString());
+            boolean toStorage = Storage.getStat(c, playerId, "to_inv") == 0;
+            if (!Storage.unlist(c, card, playerId, toStorage)) {
+                return null;
             }
-            return ok;
-        }).whenComplete((ok, error) -> plugin.sync(() -> {
+            Storage.audit(c, playerId, "SHOP_UNLIST", card.toString());
+            return toStorage;
+        }).whenComplete((toStorage, error) -> plugin.sync(() -> {
             Player online = plugin.getServer().getPlayer(playerId);
             if (error != null) {
                 plugin.getLogger().log(Level.SEVERE, "Unlisting failed for " + playerId, error);
@@ -124,10 +177,13 @@ public final class ShopService {
             if (online == null) {
                 return;
             }
-            if (ok) {
-                plugin.delivery().claim(online, true);
-            } else {
+            if (toStorage == null) {
                 Msg.error(online, "A customer was faster: that card is sold.");
+            } else if (toStorage) {
+                Msg.ok(online, "Took the card back. It is in your /storage.");
+            } else {
+                plugin.delivery().claim(online, true);
+                Msg.ok(online, "Took the card back.");
             }
             then.run();
         }));

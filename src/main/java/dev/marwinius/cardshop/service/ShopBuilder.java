@@ -206,7 +206,15 @@ public final class ShopBuilder {
         Location counter = at(t, base, "counter");
         Location display = at(t, base, "display");
         Location path = at(t, base, "path");
-        plugin.customers().install(ownerId, door, path == null ? List.of() : List.of(path), counter, display);
+        List<Location> shelves = new ArrayList<>();
+        List<Location> stands = new ArrayList<>();
+        for (int i = 0; t.markers().containsKey("shelf" + i); i++) {
+            shelves.add(at(t, base, "shelf" + i));
+            Location stand = at(t, base, "stand" + i);
+            stands.add(stand != null ? stand : counter);
+        }
+        plugin.customers().install(ownerId, door, path == null ? List.of() : List.of(path), counter, display,
+                shelves, stands);
 
         Player admin = plugin.getServer().getPlayer(adminId);
         Location owner = at(t, base, "owner");
@@ -214,8 +222,9 @@ public final class ShopBuilder {
             if (owner != null) {
                 admin.teleport(owner);
             }
-            Msg.ok(admin, "The shop of " + ownerName + " is built and open. Put cards on your shelves with /shop "
-                    + "and customers will come in while someone is nearby.");
+            Msg.ok(admin, "The shop of " + ownerName + " is built and open!");
+            Msg.info(admin, "Right-click an empty shelf (the face-down cards) to put a card on it. "
+                    + "Customers come in while someone is nearby.");
         }
     }
 }

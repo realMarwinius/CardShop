@@ -51,6 +51,15 @@ public final class ShopCommand implements TabExecutor {
                     Msg.error(player, "Usage: /shop path <add|clear>");
                 }
             }
+            case "shelf" -> {
+                if (what.equals("add")) {
+                    customers.set(player, "shelf");
+                } else if (what.equals("clear")) {
+                    customers.clearShelves(player);
+                } else {
+                    Msg.error(player, "Usage: /shop shelf <add|clear>");
+                }
+            }
             case "remove" -> customers.remove(player);
             case "test" -> customers.test(player);
             case "info" -> info(player);
@@ -71,12 +80,14 @@ public final class ShopCommand implements TabExecutor {
         line(player, "/shop set counter", "stand where customers buy, facing your counter");
         line(player, "/shop set door", "where customers come in (a bit outside your shop)");
         line(player, "/shop path add", "optional corners between door and counter, in order");
-        line(player, "/shop set display", "look at a wall or counter top to show your cards");
+        line(player, "/shop shelf add", "look at a block: a shelf for one card goes on top of it (up to 9)");
+        line(player, "/shop set display", "or: look at a wall to show all 9 shelves in a row");
         line(player, "/shop test", "send a customer who only looks around");
         line(player, "/shop info", "what is set up");
         line(player, "/shop remove", "remove it");
-        player.sendMessage(Component.text("  Customers walk in a straight line between points, so add "
-                + "a path point at every corner.", NamedTextColor.DARK_GRAY));
+        player.sendMessage(Component.text("  Right-click an empty shelf (a face-down card) to put a card on it. "
+                + "Customers walk in a straight line between points, so add a path point at every corner.",
+                NamedTextColor.DARK_GRAY));
     }
 
     private static void line(Player player, String cmd, String what) {
@@ -87,12 +98,12 @@ public final class ShopCommand implements TabExecutor {
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String alias, String[] args) {
         if (args.length == 1) {
-            return Completion.matching(args[0], List.of("set", "path", "test", "info", "remove", "help"));
+            return Completion.matching(args[0], List.of("set", "shelf", "path", "test", "info", "remove", "help"));
         }
         if (args.length == 2 && args[0].equalsIgnoreCase("set")) {
             return Completion.matching(args[1], List.of("counter", "door", "display"));
         }
-        if (args.length == 2 && args[0].equalsIgnoreCase("path")) {
+        if (args.length == 2 && (args[0].equalsIgnoreCase("path") || args[0].equalsIgnoreCase("shelf"))) {
             return Completion.matching(args[1], List.of("add", "clear"));
         }
         return List.of();

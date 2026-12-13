@@ -25,6 +25,8 @@ public final class ShopMenu extends Menu {
 
     private final ShopService.View view;
     private final Gameplay.Tier tier;
+    private final Storage.Listing[] slots;
+    private final int open;
 
     public ShopMenu(CardShopPlugin plugin, ShopService.View view, String tierId) {
         super(plugin, "My Card Shop");
@@ -34,25 +36,27 @@ public final class ShopMenu extends Menu {
         this.tier = chosen != null ? chosen : game.tiers().values().iterator().next();
 
         int open = Math.min(9, game.shelves(view.level()) + view.extraShelves());
+        this.slots = ShopService.slots(view.listings());
+        this.open = open;
         long now = System.currentTimeMillis();
-        for (int i = 0; i < Math.max(open, game.maxShelves()) && i < SHELVES.length; i++) {
-            if (i < view.listings().size()) {
-                Storage.Listing listing = view.listings().get(i);
+        for (int i = 0; i < SHELVES.length; i++) {
+            Storage.Listing listing = slots[i];
+            if (listing != null) {
                 CardDefinition def = plugin.cards().get(listing.cardId());
                 long seconds = Math.max(0, (listing.sellsAt() - now) / 1000);
                 set(SHELVES[i], icon(def == null ? Material.PAPER : def.icon(),
                         def == null ? listing.cardId() : def.name(), NamedTextColor.WHITE, lore(null, List.of(
+                                "Shelf " + (i + 1),
                                 "Price: " + Msg.coins(listing.price()) + " coins",
                                 "Customer in about " + (seconds < 60 ? "1" : String.valueOf(seconds / 60)) + " min"),
                                 "take it back")));
             } else if (i < open) {
-                set(SHELVES[i], icon(Material.ITEM_FRAME, "Empty shelf", NamedTextColor.GRAY,
-                        lore(List.of("Click a card in your inventory", "to put it up for sale."), null, null)));
+                set(SHELVES[i], icon(Material.ITEM_FRAME, "Shelf " + (i + 1) + ": empty", NamedTextColor.GRAY,
+                        lore(List.of("Click to pick a card from", "your storage, or click a card", "in your inventory."),
+                                null, "fill this shelf")));
             } else {
-                int level = 1 + Math.max(1, i + 1 - game.baseShelves() - view.extraShelves())
-                        * game.levelsPerShelf();
-                set(SHELVES[i], icon(Material.BARRIER, "Locked shelf", NamedTextColor.RED,
-                        lore(null, List.of("Unlocks at level " + level), null)));
+                set(SHELVES[i], icon(Material.BARRIER, "Shelf " + (i + 1) + ": locked", NamedTextColor.RED,
+                        lore(null, List.of("Level up or buy Extra Shelf", "in /upgrades"), null)));
             }
         }
 
@@ -62,7 +66,7 @@ public final class ShopMenu extends Menu {
                     + "% value, ~" + Math.max(1, t.seconds() / 60) + " min");
         }
         set(TIER_SLOT, icon(Material.OAK_SIGN, "Price: " + this.tier.name(), NamedTextColor.YELLOW,
-                lore(List.of("Used for the next card you list.", "Epic or better: shift-click."), prices,
+                lore(List.of("Used for the next card you list.", "Epic or better: shift-click", "when listing from inventory."), prices,
                         "change price")));
         set(WORLD_SLOT, icon(Material.VILLAGER_SPAWN_EGG, "Your Shop in the World", NamedTextColor.GREEN, lore(
                 List.of("Build a shop: villager customers", "walk in and buy your shelf cards."),
@@ -85,11 +89,16 @@ public final class ShopMenu extends Menu {
             List<String> ids = new ArrayList<>(plugin.settings().gameplay().tiers().keySet());
             plugin.menus().shop(player, ids.get((ids.indexOf(tier.id()) + 1) % ids.size()));
         } else if (click == ClickType.LEFT) {
-            for (int i = 0; i < view.listings().size() && i < SHELVES.length; i++) {
-                if (SHELVES[i] == slot) {
-                    plugin.shop().unlist(player, view.listings().get(i).card(), () -> reopen(player));
-                    return;
+            for (int i = 0; i < SHELVES.length; i++) {
+                if (SHELVES[i] != slot) {
+                    continue;
                 }
+                if (slots[i] != null) {
+                    plugin.shop().unlist(player, slots[i].card(), () -> reopen(player));
+                } else if (i < open) {
+                    plugin.menus().shelf(player, i, tier.id(), false);
+                }
+                return;
             }
         }
     }

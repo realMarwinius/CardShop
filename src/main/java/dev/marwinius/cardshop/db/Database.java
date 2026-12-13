@@ -94,6 +94,7 @@ public final class Database {
                         price     INTEGER NOT NULL,
                         sells_at  INTEGER NOT NULL
                     )""");
+            addColumnIfMissing("listings", "shelf", "INTEGER NOT NULL DEFAULT -1");
             st.execute("CREATE INDEX IF NOT EXISTS idx_listings_owner ON listings(owner, sells_at)");
             st.execute("""
                     CREATE TABLE IF NOT EXISTS progress (
