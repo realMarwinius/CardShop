@@ -70,7 +70,14 @@ public final class ShopBuilder {
                             Integer.parseInt(parts[3])};
                     case "origin" -> origin = new int[]{Integer.parseInt(parts[1]), Integer.parseInt(parts[2]),
                             Integer.parseInt(parts[3])};
-                    case "palette" -> palette.put(parts[1].charAt(0), Bukkit.createBlockData(parts[2]));
+                    case "palette" -> {
+                        try {
+                            palette.put(parts[1].charAt(0), Bukkit.createBlockData(parts[2]));
+                        } catch (IllegalArgumentException e) {
+                            // a block this Minecraft version doesn't know: leave it out instead of failing
+                            plugin.getLogger().warning("Shop template: skipping unknown block " + parts[2]);
+                        }
+                    }
                     case "marker" -> markers.put(parts[1], new double[]{Double.parseDouble(parts[2]),
                             Double.parseDouble(parts[3]), Double.parseDouble(parts[4]), Double.parseDouble(parts[5])});
                     case "layer" -> {

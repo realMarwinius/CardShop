@@ -102,7 +102,7 @@ for x, z in ((10, 13), (18, 13)):  # display tables
 for x, y, z in ((11, G + 4, 13), (17, G + 4, 13), (14, G + 4, 9), (14, G + 6, 13)):
     put(x, y, z, 'minecraft:light[level=15]')
 for x in (11, 17):  # hanging lanterns from the roof
-    put(x, G + 6, 12, 'minecraft:chain[axis=y]')
+    put(x, G + 6, 12, 'minecraft:iron_chain[axis=y]')
     put(x, G + 5, 12, 'minecraft:lantern[hanging=true]')
 
 # ---- outside ----
@@ -182,7 +182,7 @@ COL = {'grass': (95, 160, 60), 'dirt': (120, 85, 55), 'path': (150, 125, 80), 's
        'bookshelf': (140, 100, 60), 'carpet': (170, 40, 40), 'leaves': (60, 120, 45), 'oak_log': (105, 80, 50),
        'moss': (90, 130, 50), 'coarse': (110, 80, 55), 'rooted': (130, 95, 65), 'fence': (115, 85, 50), 'trapdoor': (115, 85, 50),
        'pot': (140, 80, 60), 'poppy': (200, 30, 30), 'dandelion': (240, 220, 40), 'cornflower': (70, 100, 220), 'bluet': (220, 220, 240),
-       'daisy': (240, 240, 230), 'short_grass': (95, 160, 60), 'chain': (60, 60, 70), 'slab': (115, 85, 50), 'pressure': (115, 85, 50)}
+       'daisy': (240, 240, 230), 'short_grass': (95, 160, 60), 'iron_chain': (60, 60, 70), 'slab': (115, 85, 50), 'pressure': (115, 85, 50)}
 def color(b):
     n = b.split(':')[1].split('[')[0]
     for k, v in COL.items():

@@ -5,22 +5,22 @@ palette a minecraft:andesite
 palette b minecraft:azure_bluet
 palette c minecraft:barrel[facing=up]
 palette d minecraft:bookshelf
-palette e minecraft:chain[axis=y]
-palette f minecraft:chiseled_bookshelf[facing=south]
-palette g minecraft:coarse_dirt
-palette h minecraft:cobblestone
-palette i minecraft:cornflower
-palette j minecraft:dandelion
-palette k minecraft:dark_oak_planks
-palette l minecraft:dark_oak_slab[type=bottom]
-palette m minecraft:dark_oak_stairs[facing=north,half=bottom,shape=straight]
-palette n minecraft:dark_oak_stairs[facing=south,half=bottom,shape=straight]
-palette o minecraft:dark_oak_wall_sign[facing=south]
-palette p minecraft:dirt
-palette q minecraft:dirt_path
-palette r minecraft:flower_pot
-palette s minecraft:glass_pane
-palette t minecraft:grass_block
+palette e minecraft:chiseled_bookshelf[facing=south]
+palette f minecraft:coarse_dirt
+palette g minecraft:cobblestone
+palette h minecraft:cornflower
+palette i minecraft:dandelion
+palette j minecraft:dark_oak_planks
+palette k minecraft:dark_oak_slab[type=bottom]
+palette l minecraft:dark_oak_stairs[facing=north,half=bottom,shape=straight]
+palette m minecraft:dark_oak_stairs[facing=south,half=bottom,shape=straight]
+palette n minecraft:dark_oak_wall_sign[facing=south]
+palette o minecraft:dirt
+palette p minecraft:dirt_path
+palette q minecraft:flower_pot
+palette r minecraft:glass_pane
+palette s minecraft:grass_block
+palette t minecraft:iron_chain[axis=y]
 palette u minecraft:lantern[hanging=false]
 palette v minecraft:lantern[hanging=true]
 palette w minecraft:light[level=15]
@@ -95,11 +95,11 @@ layer 1
                              
                              
                              
-            Nh N             
+            Ng N             
            NNN NN            
            NNSaNSN           
             aNNNN N          
-           N NNhN            
+           N NNgN            
            NS   N            
              a N             
                              
@@ -127,12 +127,12 @@ layer 2
             N NN             
           aNNaNNNN           
           SNaaNNNN           
-          NNaNhhNa           
-          NhaaNNSNa          
+          NNaNggNa           
+          NgaaNNSNa          
            NaaNNNS           
-           hSNNSh            
-          N hhNN             
-           haS NaN           
+           gSNNSg            
+          N ggNN             
+           gaS NaN           
                              
                              
                              
@@ -152,19 +152,19 @@ layer 3
                              
                              
              N N             
-           NN  hN            
-          hNNSNNh            
+           NN  gN            
+          gNNSNNg            
            NNSSNNNN          
-         NhNNNaNNN           
+         NgNNNaNNN           
         NNNNSNNNaNN N        
          NSaNNNNNNaa         
-         NNNNNhSSNNhN        
+         NNNNNgSSNNgN        
         N NNNaNNNNNNaN       
-          hNNhNNhNNNa        
-        N NaNNNhNSa          
-         ShNNNSaNN           
-          S h  N NS          
-             hN N            
+          gNNgNNgNNNa        
+        N NaNNNgNSa          
+         SgNNNSaNN           
+          S g  N NS          
+             gN N            
                              
                              
                              
@@ -181,19 +181,19 @@ layer 4
                              
                              
               N              
-          N  NNh N           
-        h  SSNhNNaS          
+          N  NNg N           
+        g  SSNgNNaS          
         NNNNaaNaSNN          
-        NNNNNNNNNhN          
-       hNNSSNNNNNNhNNa       
-        hNNNNNNNSNahNNN      
-        NNNSNNaNSNNSNhh      
-        NNNNNNNhNNNahaS      
+        NNNNNNNNNgN          
+       gNNSSNNNNNNgNNa       
+        gNNNNNNNSNagNNN      
+        NNNSNNaNSNNSNgg      
+        NNNNNNNgNNNagaS      
         NNaNNNNNSNaNNN a     
-        NNNaNaNNaNNSNhS      
-       NNSaNNNNNahNNNha      
-       NaNShNaNNhaSa N       
-       h NSNhNaNNhaS         
+        NNNaNaNNaNNSNgS      
+       NNSaNNNNNagNNNga      
+       NaNSgNaNNgaSa N       
+       g NSNgNaNNgaS         
         NNNNNNNSNNN          
          a N N  aNN          
                              
@@ -212,22 +212,22 @@ layer 5
            N  a  N           
          N NNNNaNN           
        N NNNSNNNNN N         
-        NSNNhSNhSNNS         
-        ahhNNhNaSNNNN        
-      NNNNSNNSSShNNNNNN      
-       SNNNNhNNNNSNhNN       
-       NaNhhSNNaNNNNNNN S    
-       SNNNhNNNNNSNNNhhN     
-      NNNSNSaaNNNNNNhaaNN    
-      hNaNNNNNNSNNNNhNhN     
-       SSShhNNNNSSaNaNh N    
-       ShNNSNShhNSNNNNN      
-     SahhNhNhaNhNNNaNNN      
-      NNNShNNNNNNhNhSN       
-      SNhNSahNaNNNNa         
+        NSNNgSNgSNNS         
+        aggNNgNaSNNNN        
+      NNNNSNNSSSgNNNNNN      
+       SNNNNgNNNNSNgNN       
+       NaNggSNNaNNNNNNN S    
+       SNNNgNNNNNSNNNggN     
+      NNNSNSaaNNNNNNgaaNN    
+      gNaNNNNNNSNNNNgNgN     
+       SSSggNNNNSSaNaNg N    
+       SgNNSNSggNSNNNNN      
+     SaggNgNgaNgNNNaNNN      
+      NNNSgNNNNNNgNgSN       
+      SNgNSagNaNNNNa         
        SNNNNNSNSNNN N        
-          N      Sh          
-           S   h             
+          N      Sg          
+           S   g             
                              
                              
                              
@@ -237,27 +237,27 @@ layer 6
                              
                              
                              
-            hS NS            
+            gS NS            
           N  NNN             
-        h aSaSNNNNS          
-        NhNNNhNNSNN          
-       NNNNhhNNhNaaN         
-      ShNaNaNhNNNhNN N       
-      SNSNahNhNNaSSSNNN      
-     NNahNhNNShSNNNSSNhh     
-     NSaNSNNNhNNNNNaNhNN     
-     aaSNSNNNNNNNNNhSSNNN    
+        g aSaSNNNNS          
+        NgNNNgNNSNN          
+       NNNNggNNgNaaN         
+      SgNaNaNgNNNgNN N       
+      SNSNagNgNNaSSSNNN      
+     NNagNgNNSgSNNNSSNgg     
+     NSaNSNNNgNNNNNaNgNN     
+     aaSNSNNNNNNNNNgSSNNN    
      NNNNNNNNNNNNNNNNNNNN    
-      aSNNhNNNSNhShNNNNNS N  
-      NNNaaNNNNNShSNaNNNNN   
-      aNNNhNNNNNNSNNNSNNNh   
-      SSSNSahaNNNhNNaNNNaS   
-     NSNNNhhNNNNNNSNNNN N    
-     hNNNNNNaNNNShhNhhhN     
+      aSNNgNNNSNgSgNNNNNS N  
+      NNNaaNNNNNSgSNaNNNNN   
+      aNNNgNNNNNNSNNNSNNNg   
+      SSSNSagaNNNgNNaNNNaS   
+     NSNNNggNNNNNNSNNNN N    
+     gNNNNNNaNNNSggNgggN     
     S NNNNSNNNNSNaNNNS       
-      NNSNNNSNShaNNNNN       
-       SNhNSNNhNaNNN         
-      a a  hNa N N h         
+      NNSNNNSNSgaNNNNN       
+       SNgNSNNgNaNNN         
+      a a  gNa N N g         
          N     N             
                              
                              
@@ -267,150 +267,150 @@ layer 7
                              
                              
             SN               
-         NaNNNSSh N          
-        aNNShhNNNNN          
+         NaNNNSSg N          
+        aNNSggNNNNN          
         NNNNSNNSSNaS         
-     N NNNhhNNNShNNh         
-      NNNNNSNNhhaNNNN        
-    NNaNNhNhNNNNhNNNNSS      
-     hSNNNNaNNNNNNaSNNNN     
-    aNNNNNNSSNhNNSaNNNhN h   
-    aNNNNhNNaSNNaNNNaNaNN    
-    NhNNSNNNNShNNNNNSShNhN   
-     NNNNNNNNNNhNNNNNNNNhNNh 
-    aNNaNhSNNNSNNSNNNNaNhNhh 
-    NSNNNNNSNSNNNNNNaNNhNNaN 
-     NSNNShNNhNhSaNNhaNaNN   
-     hNNhSNNNNNNNNSNNNaNNN   
-    hNaSNNNNNaNSNNNhhNNNh    
-   NahNaNSNNNNNNaNNNhNaN N   
-    ShaNNNhahNNNhNSNNNN h    
-     NaNNNNNaNaahNNaNh       
-    NNNhSSNNNNNhNaSNN        
-      hNaNNNaNSNNNSa N       
-       a hhNNNNNN N          
-        a     haN            
+     N NNNggNNNSgNNg         
+      NNNNNSNNggaNNNN        
+    NNaNNgNgNNNNgNNNNSS      
+     gSNNNNaNNNNNNaSNNNN     
+    aNNNNNNSSNgNNSaNNNgN g   
+    aNNNNgNNaSNNaNNNaNaNN    
+    NgNNSNNNNSgNNNNNSSgNgN   
+     NNNNNNNNNNgNNNNNNNNgNNg 
+    aNNaNgSNNNSNNSNNNNaNgNgg 
+    NSNNNNNSNSNNNNNNaNNgNNaN 
+     NSNNSgNNgNgSaNNgaNaNN   
+     gNNgSNNNNNNNNSNNNaNNN   
+    gNaSNNNNNaNSNNNggNNNg    
+   NagNaNSNNNNNNaNNNgNaN N   
+    SgaNNNgagNNNgNSNNNN g    
+     NaNNNNNaNaagNNaNg       
+    NNNgSSNNNNNgNaSNN        
+      gNaNNNaNSNNNSa N       
+       a ggNNNNNN N          
+        a     gaN            
                              
                              
                              
 layer 8
                              
                N             
-          NhaSNaN            
-         hNNNNNNNNSN         
-       NNNhNNNNaNSNNS        
-     NaNSNNaNhNNNNNN         
-     aNSNNhNhNSNaNNNN        
-     ShaNNhNNaNNSNNNNNh      
-    NNaNNNNNNaNNNNhaNNN      
-    NNNNhNahNNhSNhNaNNSNNN   
-    hSSNNNNNNNNaahNNNNNNNNN  
-    ShaNNNSNNNNSNhSNNSaNaNN  
-   hNNNNNNNhNNNaNNSNNNNSNaN  
-    NNNNNNNNNhNNNNhNhaShNNNNN
-    SNaNNSaaNNhNNNSShaSNNNNaN
-    NNNNSNaaNNNhSNhhNNNSNSNNa
-   NhNNSNNNhaNNhSaNNaNhNhaN  
-    aNNNNNaShNaaaaNNhaSNaNa  
-   NSaNNaSNShhNSSaNNaaaaaNN  
-   NNhNSNNNShNNSahaSNNNhhN   
-   NaSNNNNNaNNhaaNNNNhNhNa   
-   hNNSNNaNahaaaSNNNNNhS     
-    SShNNSNNNNhNSSNShhN      
-     aNNaNNhNNaNaNNNNS       
-    S hhNSNSahNNNhaN N       
-      hNNhNNNNNhhNN          
+          NgaSNaN            
+         gNNNNNNNNSN         
+       NNNgNNNNaNSNNS        
+     NaNSNNaNgNNNNNN         
+     aNSNNgNgNSNaNNNN        
+     SgaNNgNNaNNSNNNNNg      
+    NNaNNNNNNaNNNNgaNNN      
+    NNNNgNagNNgSNgNaNNSNNN   
+    gSSNNNNNNNNaagNNNNNNNNN  
+    SgaNNNSNNNNSNgSNNSaNaNN  
+   gNNNNNNNgNNNaNNSNNNNSNaN  
+    NNNNNNNNNgNNNNgNgaSgNNNNN
+    SNaNNSaaNNgNNNSSgaSNNNNaN
+    NNNNSNaaNNNgSNggNNNSNSNNa
+   NgNNSNNNgaNNgSaNNaNgNgaN  
+    aNNNNNaSgNaaaaNNgaSNaNa  
+   NSaNNaSNSggNSSaNNaaaaaNN  
+   NNgNSNNNSgNNSagaSNNNggN   
+   NaSNNNNNaNNgaaNNNNgNgNa   
+   gNNSNNaNagaaaSNNNNNgS     
+    SSgNNSNNNNgNSSNSggN      
+     aNNaNNgNNaNaNNNNS       
+    S ggNSNSagNNNgaN N       
+      gNNgNNNNNggNN          
                              
                              
                              
 layer 9
-              p              
-          pppppppp           
-        ppppppppppp          
-       ppppppppppppp         
-     pppppppppppppppp        
-     ppppppppppppppppp       
-    ppppppppppppppppppp      
-   ppppppppppppppppppppp     
-   ppppppppppppppppppppp     
-   ppppppppppppppppppppppp   
-   ppppppppppppppppppppppppp 
-   ppppppppppppppppppppppppp 
-   pppppppppppppppppppppppppp
-   pppppppppppppppppppppppppp
-   pppppppppppppppppppppppppp
-   pppppppppppppppppppppppppp
-   ppppppppppppppppppppppppp 
-  pppppppppppppppppppppppppp 
-   ppppppppppppppppppppppppp 
-  ppppppppppppppppppppppppp  
-   ppppppppppppppppppppppp   
-   pppppppppppppppppppppp    
-   ppppppppppppppppppppp     
-   pppppppppppppppppppp      
-   ppppppppppppppppppp       
-    p ppppppppppppppp        
-       p p   p pppp          
+              o              
+          oooooooo           
+        ooooooooooo          
+       ooooooooooooo         
+     oooooooooooooooo        
+     ooooooooooooooooo       
+    ooooooooooooooooooo      
+   ooooooooooooooooooooo     
+   ooooooooooooooooooooo     
+   ooooooooooooooooooooooo   
+   ooooooooooooooooooooooooo 
+   ooooooooooooooooooooooooo 
+   oooooooooooooooooooooooooo
+   oooooooooooooooooooooooooo
+   oooooooooooooooooooooooooo
+   oooooooooooooooooooooooooo
+   ooooooooooooooooooooooooo 
+  oooooooooooooooooooooooooo 
+   ooooooooooooooooooooooooo 
+  ooooooooooooooooooooooooo  
+   ooooooooooooooooooooooo   
+   oooooooooooooooooooooo    
+   ooooooooooooooooooooo     
+   oooooooooooooooooooo      
+   ooooooooooooooooooo       
+    o ooooooooooooooo        
+       o o   o oooo          
                              
                              
 layer 10
-              pp             
-          pppppppp           
-        pppppppppppp         
-      pppppppppppppp         
-     pppppppppppppppp        
-    pppppppppppppppppp       
-    ppppppppppppppppppp      
-   ppppppppppppppppppppp     
-   pppppppppppppppppppppp    
-   pppppppppppppppppppppppp  
-   ppppppppppppppppppppppppp 
-   ppppppppppppppppppppppppp 
-   pppppppppppppppppppppppppp
-   pppppppppppppppppppppppppp
-   pppppppppppppppppppppppppp
-   pppppppppppppppppppppppppp
-   pppppppppppppppppppppppppp
-  ppppppppppppppppppppppppppp
-  pppppppppppppppppppppppppp 
-  ppppppppppppppppppppppppp  
-  pppppppppppppppppppppppp   
-  ppppppppppppppppppppppp    
-  pppppppppppppppppppppp     
-   pppppppppppppppppppp      
-   ppppppppppppppppppp       
-    ppppppppppppppppp        
-       pppppppppppp          
+              oo             
+          oooooooo           
+        oooooooooooo         
+      oooooooooooooo         
+     oooooooooooooooo        
+    oooooooooooooooooo       
+    ooooooooooooooooooo      
+   ooooooooooooooooooooo     
+   oooooooooooooooooooooo    
+   oooooooooooooooooooooooo  
+   ooooooooooooooooooooooooo 
+   ooooooooooooooooooooooooo 
+   oooooooooooooooooooooooooo
+   oooooooooooooooooooooooooo
+   oooooooooooooooooooooooooo
+   oooooooooooooooooooooooooo
+   oooooooooooooooooooooooooo
+  ooooooooooooooooooooooooooo
+  oooooooooooooooooooooooooo 
+  ooooooooooooooooooooooooo  
+  oooooooooooooooooooooooo   
+  ooooooooooooooooooooooo    
+  oooooooooooooooooooooo     
+   oooooooooooooooooooo      
+   ooooooooooooooooooo       
+    ooooooooooooooooo        
+       oooooooooooo          
                              
                              
 layer 11
-              tt             
-          tttGtttt           
-        tttttttttttt         
-      gtttttttttgttt         
-     tttttttttttttttt        
-    ttxtttttGttttttttt       
-    ttttttttxtttttttttt      
-   tttttkkkkkkkkkkkkktxt     
-   tttttkkkkkkkkkkkkktttt    
-   ttttxkkkkkkkkkkkkkttGttt  
-   tttttkkkkkkkkkkkkkttttttt 
-   tttttkkkkkkkkkkkkkxttttGt 
-   tttttkkkkkkkkkkkkktttttttt
-   tttttkkkkkkkkkkkkktttttttt
-   tttttkkkkkkkkkkkkkGttttttt
-   tGtttkkkkkkkkkkkkkttGttttt
-   tttttkkkkkkkkkkkkkxtttGttt
-  ttttgtkkkkkkkkkkkkkttxgtttg
-  tttttttttttqqqttgtGtxttttt 
-  tGtGttttttttqqttttttttGtt  
-  ttttttttttttqqgttttttttt   
-  ttttttttttttqqtttttttGt    
-  ttttttttttttqqxxttttGt     
-   tttttGtttttqqttttttt      
-   tttttttttttqttttgtt       
-    ttttgttttqqqtttGt        
-       ttttttqqqttt          
+              ss             
+          sssGssss           
+        ssssssssssss         
+      fsssssssssfsss         
+     ssssssssssssssss        
+    ssxsssssGsssssssss       
+    ssssssssxssssssssss      
+   sssssjjjjjjjjjjjjjsxs     
+   sssssjjjjjjjjjjjjjssss    
+   ssssxjjjjjjjjjjjjjssGsss  
+   sssssjjjjjjjjjjjjjsssssss 
+   sssssjjjjjjjjjjjjjxssssGs 
+   sssssjjjjjjjjjjjjjssssssss
+   sssssjjjjjjjjjjjjjssssssss
+   sssssjjjjjjjjjjjjjGsssssss
+   sGsssjjjjjjjjjjjjjssGsssss
+   sssssjjjjjjjjjjjjjxsssGsss
+  ssssfsjjjjjjjjjjjjjssxfsssf
+  ssssssssssspppssfsGsxsssss 
+  sGsGssssssssppssssssssGss  
+  ssssssssssssppfsssssssss   
+  ssssssssssssppsssssssGs    
+  ssssssssssssppxxssssGs     
+   sssssGsssssppsssssss      
+   ssssssssssspssssfss       
+    ssssfsssspppsssGs        
+       sssssspppsss          
                              
                              
 layer 12
@@ -418,15 +418,15 @@ layer 12
           ..b..b..           
         .........b..         
       ........HH....         
-     jb....j...b....H        
-    ...H...A......i...       
+     ib....i...b....H        
+    ...H...A......h...       
     ..................B      
    ..B..ROOOOOOOOOOOR...     
    ..A..OcddcddcddcdO..b.    
-   .H.H.O...........O.j.HH.  
+   .H.H.O...........O.i.HH.  
    Hz...OPPPPPPPPPPMO....... 
    .....OC....E....CO...H... 
-   ...i.O.....E.....O......AH
+   ...h.O.....E.....O......AH
    .....O.I...E...I.O.B....H.
    HH...O.....E.....O........
    .....O.....E.....O.H....H.
@@ -434,12 +434,12 @@ layer 12
   ...H..ROOOOO.OOOOOR.HH.H...
   .....................bH... 
   .H.AH..H...H.....H.H..z.H  
-  ....H...A.I...IAi...b..j   
-  .H..z.i..........A..bH.    
-  H...j.H.A.........HHHH     
-   ...H.....iH.......Hj      
-   .H......iI...Ib.A..       
-    ......H......j.H.        
+  ....H...A.I...IAh...b..i   
+  .H..z.h..........A..bH.    
+  H...i.H.A.........HHHH     
+   ...H.....hH.......Hi      
+   .H......hI...Ib.A..       
+    ......H......i.H.        
        H....R...R..          
                              
                              
@@ -451,17 +451,17 @@ layer 13
      ................        
     ..................       
     ...................      
-   .....RJJsJJJJJsJJR...     
-   .....JfdfdfdfdfdfJ....    
+   .....RJJrJJJJJrJJR...     
+   .....JedededededeJ....    
    .....J...........J......  
-   .z...su.r......u.s....... 
-   .....s...........s....... 
+   .z...ru.q......u.r....... 
+   .....r...........r....... 
    .....J...........J........
-   .....s.K.......K.s........
-   .....s...........s........
+   .....r.K.......K.r........
+   .....r...........r........
    .....J...........J........
    .....J...........J........
-  ......RJsssJ.JsssJR........
+  ......RJrrrJ.JrrrJR........
   .......................... 
   ......................z..  
   ..........u...u.........   
@@ -481,18 +481,18 @@ layer 14
      ................        
     ..................       
     ...................      
-   .....RJJsJJJJJsJJR...     
+   .....RJJrJJJJJrJJR...     
    .....JLLLLLLLLLLLJ....    
    .....J...........J......  
-   .z...s...........s....... 
-   .....s...........s....... 
+   .z...r...........r....... 
+   .....r...........r....... 
    .....J...........J........
-   .....s...........s........
-   .....s...........s........
+   .....r...........r........
+   .....r...........r........
    .....J...........J........
    .....J...........J........
-  ......RJsssJJJsssJR..yyy...
-  .......FTFTFoFTFTF..yyyyy. 
+  ......RJrrrJJJrrrJR..yyy...
+  .......FTFTFnFTFTF..yyyyy. 
   ...yyy..............yyzyy  
   ..yyyyy.............yyyyy  
   ..yyzyy..............yyyy  
@@ -510,7 +510,7 @@ layer 15
       ..............         
      ................        
     ..................       
-    ...nnnnnnnnnnnnnnn.      
+    ...mmmmmmmmmmmmmmm.      
    .....PPPPPPPPPPPPP...     
   yyyyy.Q...........Q....    
   yyyyy.Q.....w.....Q......  
@@ -522,7 +522,7 @@ layer 15
    .....Q...........Q........
    .....Q...........Q........
   ......PPPPPPPPPPPPP.yyyyy..
-  .....mmmmmmmmmmmmmmmyyyyy. 
+  .....lllllllllllllllyyyyy. 
   ..yyyyy.............yyzyy  
   ..yyyyy.............yyyyy  
   ..yyzyy.............yyyyy  
@@ -541,7 +541,7 @@ layer 16
      ................        
     ..................       
     ...................      
-   ....nnnnnnnnnnnnnnn..     
+   ....mmmmmmmmmmmmmmm..     
   yyyy..J...........J....    
   yyyyy.J...........J......  
   yyzyy.J...........J....... 
@@ -551,7 +551,7 @@ layer 16
    .....J...........J........
    .....J...........J........
    .....J...........J........
-  .....mmmmmmmmmmmmmmm.......
+  .....lllllllllllllll.......
   .....................yy... 
   .....................yyy.  
   ...yyy................y.   
@@ -572,15 +572,15 @@ layer 17
     ..................       
     ...................      
    .....................     
-   ....nnnnnnnnnnnnnnn...    
+   ....mmmmmmmmmmmmmmm...    
    .yy..J...........J......  
    yyy..J...........J....... 
    yyy..J...........J....... 
-   .....s..e.....e..s........
+   .....r..t.....t..r........
    .....J.....w.....J........
    .....J...........J........
    .....J...........J........
-   ....mmmmmmmmmmmmmmm.......
+   ....lllllllllllllll.......
   ...........................
   .....................yyy.. 
   .....................yyy.  
@@ -603,13 +603,13 @@ layer 18
     ...................      
    .....................     
    ......................    
-   yy..nnnnnnnnnnnnnnn.....  
+   yy..mmmmmmmmmmmmmmm.....  
    yyy..J...........J....... 
    yyy..J...........J....... 
-   .....s...........s........
+   .....r...........r........
    .....J...........J........
    .....J...........J........
-   ....mmmmmmmmmmmmmmm.......
+   ....lllllllllllllll.......
    ..........................
   ...........................
   .......................... 
@@ -634,11 +634,11 @@ layer 19
    .....................     
    ......................    
    ........................  
-   ....nnnnnnnnnnnnnnn...... 
+   ....mmmmmmmmmmmmmmm...... 
    .....J...........J....... 
-   .....s...........s........
+   .....r...........r........
    .....J...........J........
-   ....mmmmmmmmmmmmmmm.......
+   ....lllllllllllllll.......
    ..........................
    ..........................
   ...........................
@@ -665,9 +665,9 @@ layer 20
    ......................    
    ........................  
    ......................... 
-   ....nnnnnnnnnnnnnnn...... 
-   ....kskkkkkkkkkkksk.......
-   ....mmmmmmmmmmmmmmm.......
+   ....mmmmmmmmmmmmmmm...... 
+   ....jrjjjjjjjjjjjrj.......
+   ....lllllllllllllll.......
    ..........................
    ..........................
    ..........................
@@ -696,7 +696,7 @@ layer 21
    ........................  
    ......................... 
    ......................... 
-   ....lllllllllllllll.......
+   ....kkkkkkkkkkkkkkk.......
    ..........................
    ..........................
    ..........................
