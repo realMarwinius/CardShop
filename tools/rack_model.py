@@ -59,7 +59,9 @@ ELEMENTS = [
 
 def model():
     return {
-        'textures': {k: f'{NS}:shelf/{k}' for k in ('wood', 'dark', 'gold', 'velvet')} | {'particle': f'{NS}:shelf/wood'},
+        # textures must be under textures/item/ (or block/), other folders are not loaded into the atlas
+        'textures': {k: f'{NS}:item/shelf/{k}' for k in ('wood', 'dark', 'gold', 'velvet')}
+                    | {'particle': f'{NS}:item/shelf/wood'},
         'elements': ELEMENTS,
         # same as flat items in "fixed", so cards placed on it line up
         'display': {'fixed': {'rotation': [0, 180, 0], 'translation': [0, 0, 0], 'scale': [1, 1, 1]}},
@@ -68,7 +70,7 @@ def model():
 
 def write(out):
     for name, img in textures().items():
-        p = os.path.join(out, 'assets', NS, 'textures', 'shelf', name + '.png')
+        p = os.path.join(out, 'assets', NS, 'textures', 'item', 'shelf', name + '.png')
         os.makedirs(os.path.dirname(p), exist_ok=True)
         img.save(p)
     p = os.path.join(out, 'assets', NS, 'models', 'shelf', 'rack.json')
