@@ -37,7 +37,11 @@ public final class PackService {
     public static final int MAX_SIMULATE = 100_000;
 
     /** A rolled card before it is saved. */
-    public record Pull(CardDefinition def, Condition condition) {
+    public record Pull(CardDefinition def, Condition condition, boolean foil) {
+
+        public Pull(CardDefinition def, Condition condition) {
+            this(def, condition, false);
+        }
     }
 
     /** A saved card, ready to be revealed and handed out. */
@@ -82,7 +86,8 @@ public final class PackService {
             List<CardDefinition> pool = fresh.isEmpty() ? candidates : fresh;
             CardDefinition def = pool.get(random.nextInt(pool.size()));
             used.add(def.id());
-            pulls.add(new Pull(def, Weighted.pick(conditionWeights, random)));
+            pulls.add(new Pull(def, Weighted.pick(conditionWeights, random),
+                    random.nextDouble() < settings.foilChance()));
         }
         // The super rare card replaces the last (best) slot.
         var game = settings.gameplay();
@@ -228,12 +233,12 @@ public final class PackService {
             StringBuilder summary = new StringBuilder();
             for (Pull pull : pulls) {
                 CardRecord record = new CardRecord(UUID.randomUUID(), pull.def().id(), pull.condition().id(),
-                        playerId, toStorage ? CardRecord.STORED : CardRecord.ACTIVE, now, 0);
+                        playerId, toStorage ? CardRecord.STORED : CardRecord.ACTIVE, now, 0, pull.foil());
                 Storage.insertCard(c, record, "pack:" + packUuid);
                 Storage.addToCollection(c, playerId, pull.def().id(), now);
                 revealed.add(new Revealed(record, pull.def(), pull.condition(),
-                        BuylistService.price(pull.def(), pull.condition(), rate)));
-                summary.append(pull.def().id()).append('/').append(pull.condition().id()).append(' ');
+                        BuylistService.price(pull.def(), pull.condition(), 0, pull.foil(), settings)));
+                summary.append(pull.foil() ? "foil:" : "").append(pull.def().id()).append('/').append(pull.condition().id()).append(' ');
             }
             Storage.audit(c, playerId, "PACK_OPEN", packUuid + " -> " + summary.toString().trim());
             Progress.addXp(c, playerId, pack.price() / game.coinsPerXp(), game, progress);
@@ -341,8 +346,9 @@ public final class PackService {
                     rarities.merge(pull.def().rarity(), 1L, Long::sum);
                     conditions.merge(pull.condition().id(), 1L, Long::sum);
                     cardCounts.merge(pull.def().id(), 1L, Long::sum);
-                    totalValue += ItemFactory.cardValue(pull.def(), pull.condition());
-                    totalBuylist += BuylistService.price(pull.def(), pull.condition(), settings.buylistRate());
+                    totalValue += ItemFactory.cardValue(pull.def(), pull.condition(), pull.foil(),
+                            settings.foilMultiplier());
+                    totalBuylist += BuylistService.price(pull.def(), pull.condition(), 0, pull.foil(), settings);
                 }
             }
             return new Simulation(pack, packs, rarities, conditions, cardCounts, totalValue, totalBuylist);

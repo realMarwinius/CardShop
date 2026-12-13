@@ -18,6 +18,7 @@ public final class UpgradesMenu extends Menu {
 
     private static final int[] SLOTS = {20, 21, 22, 23, 24};
     private static final int PRESTIGE_SLOT = 31;
+    private static final int ISLAND_SLOT = 29;
 
     private final Map<Integer, Boxes.Upgrade> shown = new HashMap<>();
 
@@ -45,6 +46,20 @@ public final class UpgradesMenu extends Menu {
                         "Needs level " + boxes.prestigeLevel() + " (you: " + playerLevel + ")",
                         "+" + Math.round(boxes.prestigeLuck() * 100) + "% luck, +" + boxes.prestigeKeys() + " keys"),
                 max || playerLevel < boxes.prestigeLevel() ? null : "prestige (shift-click)")));
+        int island = (int) Math.max(1, profile.stat("island_level"));
+        var islands = plugin.islands();
+        if (island >= dev.marwinius.cardshop.service.ShopBuilder.MAX_LEVEL) {
+            set(ISLAND_SLOT, icon(Material.GRASS_BLOCK, "Island level " + island, NamedTextColor.GREEN,
+                    lore(List.of("Your island is as big as it gets."), null, null)));
+        } else {
+            int to = island + 1;
+            set(ISLAND_SLOT, icon(Material.GRASS_BLOCK, "Expand Island (level " + to + ")", NamedTextColor.GOLD, lore(
+                    List.of("A bigger island and shop:", "one more card display (+4 spots),",
+                            to == 2 ? "a pond, benches and more trees." : "a waterfall, fountain and garden."),
+                    List.of("Cost: " + Msg.coins(islands.expandCost(to)) + " coins",
+                            "Needs level " + islands.expandLevel(to) + " (you: " + playerLevel + ")"),
+                    "expand (shift-click)")));
+        }
         backButton();
     }
 
@@ -64,6 +79,8 @@ public final class UpgradesMenu extends Menu {
     public void click(Player player, int slot, ClickType click) {
         if (slot == BACK_SLOT) {
             plugin.menus().hub(player);
+        } else if (slot == ISLAND_SLOT && click.isShiftClick()) {
+            plugin.islands().expand(player);
         } else if (slot == PRESTIGE_SLOT && click.isShiftClick()) {
             plugin.upgrades().prestige(player);
         } else if (shown.containsKey(slot) && click.isShiftClick()) {

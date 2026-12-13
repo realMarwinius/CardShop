@@ -27,6 +27,8 @@ public final class CardShopCommand implements TabExecutor {
         }
         sender.sendMessage(Component.text("CardShop - test version", NamedTextColor.GOLD));
         line(sender, "/cardshop", "main menu");
+        line(sender, "/island", "go to your own card shop island");
+        line(sender, "/visit [player]", "look around other players' shops");
         line(sender, "/boxes", "free and paid card boxes");
         line(sender, "/battle", "box battles against players or the bot");
         line(sender, "/upgrader", "bet a card for a better one");

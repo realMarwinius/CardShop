@@ -18,8 +18,9 @@ import java.util.List;
 /** Your shelves. Pick a price, then click a card in your own inventory to put it up for sale. */
 public final class ShopMenu extends Menu {
 
-    /** Three 2x2 blocks, one per rack. */
-    private static final int[] SHELVES = {10, 11, 19, 20, 13, 14, 22, 23, 16, 17, 25, 26};
+    /** One row of 4 per display: counter and up to 4 racks. */
+    private static final int[] SHELVES = {9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 21, 23, 24, 25, 26,
+            27, 28, 29, 30};
     private static final int TIER_SLOT = 40;
     private static final int REFRESH_SLOT = 4;
     private static final int WORLD_SLOT = 8;
@@ -44,26 +45,26 @@ public final class ShopMenu extends Menu {
             Storage.Listing listing = slots[i];
             if (listing != null) {
                 CardDefinition def = plugin.cards().get(listing.cardId());
-                long seconds = Math.max(0, (listing.sellsAt() - now) / 1000);
                 set(SHELVES[i], icon(def == null ? Material.PAPER : def.icon(),
                         def == null ? listing.cardId() : def.name(), NamedTextColor.WHITE, lore(null, List.of(
-                                "Rack " + (i / 4 + 1) + ", spot " + (i % 4 + 1),
+                                plugin.customers().displayName(view.owner(), i / 4) + ", spot " + (i % 4 + 1),
                                 "Price: " + Msg.coins(listing.price()) + " coins",
-                                "Customer in about " + (seconds < 60 ? "1" : String.valueOf(seconds / 60)) + " min"),
+                                "Customer in " + Msg.soon(listing.sellsAt() - now)),
                                 "take it back")));
             } else if (i < open) {
-                set(SHELVES[i], icon(Material.ITEM_FRAME, "Rack " + (i / 4 + 1) + ": empty spot", NamedTextColor.GRAY,
-                        lore(List.of("Click to fill this rack", "from your storage."), null, "fill the rack")));
+                set(SHELVES[i], icon(Material.ITEM_FRAME, plugin.customers().displayName(view.owner(), i / 4) + ": empty spot",
+                        NamedTextColor.GRAY, lore(List.of("Click to fill it", "from your storage."), null, "fill it")));
             } else {
-                set(SHELVES[i], icon(Material.BARRIER, "Rack " + (i / 4 + 1) + ": locked spot", NamedTextColor.RED,
-                        lore(null, List.of("Level up or buy Extra Shelf", "in /upgrades"), null)));
+                set(SHELVES[i], icon(Material.BARRIER, "Locked spot", NamedTextColor.RED,
+                        lore(null, List.of("Level up, buy Extra Shelf", "or expand your island"), null)));
             }
         }
 
         List<String> prices = new ArrayList<>();
         for (Gameplay.Tier t : game.tiers().values()) {
             prices.add((t == this.tier ? "> " : "  ") + t.name() + ": " + Math.round(t.value() * 100 * (1 + view.priceBonus()))
-                    + "% value, ~" + Math.max(1, t.seconds() / 60) + " min");
+                    + "% value, cheap cards ~"
+                    + Math.round(plugin.shop().saleSeconds(t, 20)) + "s");
         }
         set(TIER_SLOT, icon(Material.OAK_SIGN, "Price: " + this.tier.name(), NamedTextColor.YELLOW,
                 lore(List.of("Used for the next card you list.", "Epic or better: shift-click", "when listing from inventory."), prices,

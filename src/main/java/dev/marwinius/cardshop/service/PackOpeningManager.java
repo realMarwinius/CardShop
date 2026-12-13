@@ -886,7 +886,8 @@ public final class PackOpeningManager {
             Revealed card = o.cards.get(i);
             total += card.buylistPrice();
             player.sendMessage(Component.text("  • ", NamedTextColor.DARK_GRAY)
-                    .append(Component.text(card.def().name(), card.def().rarity().color()))
+                    .append(Component.text((card.record().foil() ? "Foil " : "") + card.def().name(),
+                            card.def().rarity().color()))
                     .append(Component.text(" (" + card.def().rarity().displayName() + ", ", NamedTextColor.GRAY))
                     .append(Component.text(card.condition().name(), card.condition().color()))
                     .append(Component.text(") ", NamedTextColor.GRAY))

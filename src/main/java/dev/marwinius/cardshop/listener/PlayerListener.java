@@ -22,6 +22,7 @@ public final class PlayerListener implements Listener {
         plugin.economy().ensureAccount(event.getPlayer());
         plugin.resourcePack().send(event.getPlayer());
         plugin.customers().load(event.getPlayer().getUniqueId());
+        plugin.islands().join(event.getPlayer());
         // Hand out anything that was waiting (bought/pulled while offline, full inventory, restart...)
         plugin.delivery().claim(event.getPlayer(), true);
     }
@@ -59,5 +60,6 @@ public final class PlayerListener implements Listener {
         plugin.openings().flush(event.getPlayer());
         plugin.battles().cancel(event.getPlayer().getUniqueId());
         plugin.customers().unload(event.getPlayer().getUniqueId());
+        plugin.islands().quit(event.getPlayer().getUniqueId());
     }
 }

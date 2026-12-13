@@ -125,7 +125,7 @@ public final class UpgradeService {
             Progress.Result progress = new Progress.Result();
             if (win) {
                 BoxService.save(c, id, new Pull(offer.target(), offer.condition()), true, "upgrader",
-                        settings.buylistRate());
+                        settings);
                 Progress.setRewards(c, id, cards, settings.gameplay(), progress);
             }
             Storage.audit(c, id, "UPGRADER", card + (win ? " won " : " lost ") + offer.target().id()

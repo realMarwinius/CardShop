@@ -34,8 +34,8 @@ import java.util.logging.Level;
  */
 public final class ShopService {
 
-    /** 3 racks with 4 cards each. */
-    public static final int MAX_SHELVES = 12;
+    /** Up to 5 displays (counter case and racks) with 4 cards each. */
+    public static final int MAX_SHELVES = 20;
     public static final int PER_RACK = 4;
 
     private final CardShopPlugin plugin;
@@ -55,7 +55,7 @@ public final class ShopService {
 
     /** Puts an inventory card (already removed) or a stored card (item = null) on a given shelf (-1 = any). */
     public void list(UUID playerId, UUID cardId, Gameplay.Tier tier, int shelf, ItemStack item, Runnable then) {
-        long wait = randomWait(tier);
+        double wait = randomWait();
         plugin.database().transaction(c -> listOne(c, playerId, cardId, tier, shelf, wait))
                 .whenComplete((problem, error) -> plugin.sync(() -> {
             Player online = plugin.getServer().getPlayer(playerId);
@@ -83,9 +83,9 @@ public final class ShopService {
     /** Puts several stored cards on shelves at once (cards.get(i) on shelves.get(i)). */
     public void listMany(Player player, List<UUID> cards, List<Integer> shelves, Gameplay.Tier tier, Runnable then) {
         UUID playerId = player.getUniqueId();
-        List<Long> waits = new ArrayList<>();
+        List<Double> waits = new ArrayList<>();
         for (int i = 0; i < cards.size(); i++) {
-            waits.add(randomWait(tier));
+            waits.add(randomWait());
         }
         plugin.database().transaction(c -> {
             int done = 0;
@@ -112,9 +112,45 @@ public final class ShopService {
         }));
     }
 
-    private static long randomWait(Gameplay.Tier tier) {
-        // 50% to 150% of the average wait, so sales don't feel like a timer
-        return (long) (tier.seconds() * 1000L * (0.5 + ThreadLocalRandom.current().nextDouble()));
+    /**
+     * How long a customer takes for a card, in seconds, on average: cheap cards in well under a minute,
+     * expensive ones a bit longer. config.yml: shop.sale-time.base and shop.sale-time.per-digit.
+     */
+    public double saleSeconds(Gameplay.Tier tier, long value) {
+        var cfg = plugin.getConfig();
+        double base = cfg.getDouble("shop.sale-time.base", 15);
+        double perDigit = cfg.getDouble("shop.sale-time.per-digit", 10);
+        return (base + perDigit * Math.log10(Math.max(1, value))) * tier.speed();
+    }
+
+    /** Stars from a rating score (0-100): 1 to 5. */
+    public static int stars(int score) {
+        return 1 + Math.min(4, Math.max(0, score) / 20);
+    }
+
+    public static String starText(int score) {
+        return "⭐".repeat(stars(score));
+    }
+
+    /** The shop rating (0-100); new shops start at 50. */
+    public static int rating(Connection c, UUID owner) throws SQLException {
+        long value = Storage.getStat(c, owner, "rating");
+        return value == 0 ? 50 : (int) value;
+    }
+
+    /** Changes the rating, inside a transaction. */
+    public static int rate(Connection c, UUID owner, int delta) throws SQLException {
+        int score = Math.max(1, Math.min(100, rating(c, owner) + delta));
+        Storage.setStat(c, owner, "rating", score);
+        return score;
+    }
+
+    /** Changes the rating (customer liked or didn't like the shop). */
+    public void rate(UUID owner, int delta) {
+        plugin.database().transaction(c -> rate(c, owner, delta)).exceptionally(error -> {
+            plugin.getLogger().log(Level.WARNING, "Could not change the rating of " + owner, error);
+            return null;
+        });
     }
 
     private static String problemText(String problem) {
@@ -127,8 +163,13 @@ public final class ShopService {
         };
     }
 
+    /** 60% to 140% of the average wait, so sales don't feel like a timer. */
+    private static double randomWait() {
+        return 0.6 + ThreadLocalRandom.current().nextDouble() * 0.8;
+    }
+
     /** Lists one card inside a transaction. Returns "" if it worked, otherwise what went wrong. */
-    private String listOne(Connection c, UUID playerId, UUID cardId, Gameplay.Tier tier, int shelf, long wait)
+    private String listOne(Connection c, UUID playerId, UUID cardId, Gameplay.Tier tier, int shelf, double wait)
             throws SQLException {
         Settings settings = plugin.settings();
         CardRegistry cards = plugin.cards();
@@ -166,10 +207,12 @@ public final class ShopService {
         double bonus = 1 + boxes.amount(Boxes.PRICE, (int) Storage.getStat(c, playerId, "up_" + Boxes.PRICE));
         double faster = 1 - Math.min(0.8,
                 boxes.amount(Boxes.SPEED, (int) Storage.getStat(c, playerId, "up_" + Boxes.SPEED)));
-        long value = plugin.buylist().value(def, condition, record.grade(), settings);
+        long value = plugin.buylist().value(def, condition, record.grade(), record.foil(), settings);
         long price = Math.max(1, Math.round(value * tier.value() * bonus));
-        if (!Storage.listCard(c, cardId, playerId, price, System.currentTimeMillis() + (long) (wait * faster),
-                slot)) {
+        // well rated shops get customers sooner: 1 star x1.2 ... 5 stars x0.8
+        double rated = 1.3 - 0.1 * stars(rating(c, playerId));
+        long millis = (long) (saleSeconds(tier, value) * 1000 * wait * faster * rated);
+        if (!Storage.listCard(c, cardId, playerId, price, System.currentTimeMillis() + millis, slot)) {
             return "That card is a copy or already gone.";
         }
         Storage.audit(c, playerId, "SHOP_LIST", cardId + " " + tier.id() + " for " + price + " shelf " + slot);
@@ -178,8 +221,11 @@ public final class ShopService {
 
     /** How many shelves a player has: from their level plus the Extra Shelf upgrade, at most 9. */
     public static int openShelves(Connection c, UUID player, Gameplay game) throws SQLException {
-        return Math.min(MAX_SHELVES, game.shelves(game.level(Storage.getXp(c, player)))
-                + (int) Storage.getStat(c, player, "up_" + Boxes.SHELVES));
+        // a bigger island has one more display (4 spots) per level, and gives those 4 spots right away
+        int island = Storage.islandLevel(c, player);
+        int capacity = Math.min(MAX_SHELVES, PER_RACK * (2 + island));
+        return Math.min(capacity, game.shelves(game.level(Storage.getXp(c, player)))
+                + (int) Storage.getStat(c, player, "up_" + Boxes.SHELVES) + PER_RACK * (island - 1));
     }
 
     /** Which listing is on which of the 9 shelves. Cards without a shelf fill the first free ones. */
@@ -296,15 +342,22 @@ public final class ShopService {
     /** Sells one listed card. Returns false if it was already gone. */
     private static boolean sell(Connection c, UUID playerId, Storage.Listing listing, CardRegistry cards,
                                 Sales sales, long now) throws SQLException {
+        return sell(c, playerId, listing, cards, sales, now, 0);
+    }
+
+    /** @param bonus extra share of the price a customer pays (customer requests) */
+    private static boolean sell(Connection c, UUID playerId, Storage.Listing listing, CardRegistry cards,
+                                Sales sales, long now, double bonus) throws SQLException {
+        long paid = listing.price() + Math.round(listing.price() * bonus);
         Storage.removeListing(c, listing.card());
-        if (!Storage.markListedSold(c, listing.card(), listing.price(), now)) {
+        if (!Storage.markListedSold(c, listing.card(), paid, now)) {
             return false;
         }
-        Storage.addCoins(c, playerId, listing.price());
-        Storage.audit(c, playerId, "SHOP_SALE", listing.card() + " for " + listing.price());
+        Storage.addCoins(c, playerId, paid);
+        Storage.audit(c, playerId, "SHOP_SALE", listing.card() + " for " + paid);
         CardDefinition def = cards.get(listing.cardId());
         sales.names.add(def == null ? listing.cardId() : def.name());
-        sales.total += listing.price();
+        sales.total += paid;
         if (def != null && def.rarity().atLeast(sales.best)) {
             sales.best = def.rarity();
         }
@@ -317,6 +370,13 @@ public final class ShopService {
 
     /** A customer at the counter buys this card now. Gives null if it is no longer on a shelf. */
     public void sellNow(UUID owner, UUID card, Consumer<Sale> then) {
+        sellNow(owner, card, 0, then);
+    }
+
+    /**
+     * @param bonus extra share paid on top (0.3 = +30%) when the card is what the customer asked for
+     */
+    public void sellNow(UUID owner, UUID card, double bonus, Consumer<Sale> then) {
         Gameplay game = plugin.settings().gameplay();
         CardRegistry cards = plugin.cards();
         plugin.database().transaction(c -> {
@@ -325,9 +385,10 @@ public final class ShopService {
                     continue;
                 }
                 Sales sales = new Sales();
-                if (!sell(c, owner, listing, cards, sales, System.currentTimeMillis())) {
+                if (!sell(c, owner, listing, cards, sales, System.currentTimeMillis(), bonus)) {
                     return null;
                 }
+                rate(c, owner, bonus > 0 ? 5 : 1);
                 Progress.addXp(c, owner, game.xpPerSale(), game, sales.progress);
                 Progress.quest(c, owner, Gameplay.QUEST_SELL, 1, game, sales.progress);
                 return sales;
@@ -344,7 +405,7 @@ public final class ShopService {
             Player online = plugin.getServer().getPlayer(owner);
             if (online != null) {
                 Msg.ok(online, "A customer bought " + sales.names.getFirst() + " for " + Msg.coins(sales.total)
-                        + " coins.");
+                        + " coins" + (bonus > 0 ? " (wish fulfilled, +" + Math.round(bonus * 100) + "%)." : "."));
                 Progress.announce(plugin, online, sales.progress);
             }
             then.accept(new Sale(sales.names.getFirst(), sales.total, sales.best));

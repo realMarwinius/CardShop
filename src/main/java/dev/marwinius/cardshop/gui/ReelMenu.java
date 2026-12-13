@@ -263,8 +263,9 @@ public final class ReelMenu extends Menu {
 
     // ---- Items ----
 
-    private static long total(List<Revealed> cards) {
-        return cards.stream().mapToLong(c -> ItemFactory.cardValue(c.def(), c.condition())).sum();
+    private long total(List<Revealed> cards) {
+        return cards.stream().mapToLong(c -> ItemFactory.cardValue(c.def(), c.condition(),
+                c.record() != null && c.record().foil(), plugin.settings().foilMultiplier())).sum();
     }
 
     private Reel reel(int row, Revealed result) {
@@ -279,11 +280,21 @@ public final class ReelMenu extends Menu {
     }
 
     private ItemStack card(Revealed card) {
-        List<Component> lore = List.of(
+        boolean foil = card.record() != null && card.record().foil();
+        List<Component> lore = new java.util.ArrayList<>(List.of(
                 Msg.plain("Condition: " + card.condition().name(), card.condition().color()),
-                Msg.plain("Value: " + Msg.coins(ItemFactory.cardValue(card.def(), card.condition())),
-                        NamedTextColor.YELLOW));
-        return model(plugin.items().displayCard(card.def(), lore), card.def(), card.condition().texture());
+                Msg.plain("Value: " + Msg.coins(ItemFactory.cardValue(card.def(), card.condition(), foil,
+                        plugin.settings().foilMultiplier())), NamedTextColor.YELLOW)));
+        if (foil) {
+            lore.add(Msg.plain("⭐ FOIL", NamedTextColor.AQUA));
+        }
+        ItemStack item = model(plugin.items().displayCard(card.def(), lore), card.def(), card.condition().texture());
+        if (foil) {
+            ItemMeta meta = item.getItemMeta();
+            meta.setEnchantmentGlintOverride(true);
+            item.setItemMeta(meta);
+        }
+        return item;
     }
 
     private ItemStack model(ItemStack item, CardDefinition def, String texture) {

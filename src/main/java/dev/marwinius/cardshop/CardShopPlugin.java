@@ -25,6 +25,8 @@ import dev.marwinius.cardshop.service.BattleService;
 import dev.marwinius.cardshop.service.BoxService;
 import dev.marwinius.cardshop.service.CustomerService;
 import dev.marwinius.cardshop.service.ShopBuilder;
+import dev.marwinius.cardshop.service.IslandService;
+import dev.marwinius.cardshop.command.VisitCommand;
 import dev.marwinius.cardshop.service.StorageService;
 import dev.marwinius.cardshop.service.UpgradeService;
 import dev.marwinius.cardshop.service.BuylistService;
@@ -61,6 +63,7 @@ public final class CardShopPlugin extends JavaPlugin {
     private StorageService cardStorage;
     private CustomerService customers;
     private ShopBuilder shopBuilder;
+    private IslandService islands;
 
     /** Callbacks from the database thread, run on the main thread every tick (and drained on shutdown). */
     private final Queue<Runnable> mainThreadQueue = new ConcurrentLinkedQueue<>();
@@ -121,6 +124,7 @@ public final class CardShopPlugin extends JavaPlugin {
         cardStorage = new StorageService(this);
         customers = new CustomerService(this);
         shopBuilder = new ShopBuilder(this);
+        islands = new IslandService(this);
 
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
         getServer().getPluginManager().registerEvents(new PackListener(this), this);
@@ -128,6 +132,7 @@ public final class CardShopPlugin extends JavaPlugin {
         getServer().getPluginManager().registerEvents(new ProtectionListener(this), this);
         getServer().getPluginManager().registerEvents(new MenuListener(this), this);
         getServer().getPluginManager().registerEvents(customers, this);
+        getServer().getPluginManager().registerEvents(islands, this);
 
         bindCommand("cardshop", new CardShopCommand(menus::hub));
         bindCommand("coins", new CoinsCommand(this));
@@ -144,6 +149,8 @@ public final class CardShopPlugin extends JavaPlugin {
         bindCommand("upgrader", new MenuCommand(player -> menus.upgrader(player, 0)));
         bindCommand("storage", new MenuCommand(player -> menus.storage(player, 0)));
         bindCommand("upgrades", new MenuCommand(menus::upgrades));
+        bindCommand("island", new MenuCommand(player -> islands.home(player)));
+        bindCommand("visit", new VisitCommand(this));
         bindCommand("cardadmin", new AdminCommand(this));
 
         getServer().getScheduler().runTaskTimer(this, this::drainMainThreadQueue, 1L, 1L);
@@ -151,6 +158,7 @@ public final class CardShopPlugin extends JavaPlugin {
         getServer().getScheduler().runTaskTimer(this, shop::settleOnline, 200L, 200L);
         resourcePack.load();
         customers.start();
+        islands.start();
 
         // Players already online (e.g. after /reload) need an account too
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -216,7 +224,8 @@ public final class CardShopPlugin extends JavaPlugin {
             int rolls = 20_000;
             for (int i = 0; i < rolls; i++) {
                 var pull = BoxService.roll(box, mostLuck, cards, settings, random);
-                value += dev.marwinius.cardshop.item.ItemFactory.cardValue(pull.def(), pull.condition());
+                value += dev.marwinius.cardshop.item.ItemFactory.cardValue(pull.def(), pull.condition(), pull.foil(),
+                        settings.foilMultiplier());
             }
             if (value / rolls * box.cards() * bestShop >= box.price() * 1.05) {
                 getLogger().warning("Box " + box.id() + " can pay out more than it costs with full luck. "
@@ -293,6 +302,10 @@ public final class CardShopPlugin extends JavaPlugin {
 
     public UpgradeService upgrades() {
         return upgrades;
+    }
+
+    public IslandService islands() {
+        return islands;
     }
 
     public ShopBuilder shopBuilder() {

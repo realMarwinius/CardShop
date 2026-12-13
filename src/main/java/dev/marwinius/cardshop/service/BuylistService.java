@@ -40,6 +40,16 @@ public final class BuylistService {
         return price(def, condition, plugin.settings().buylistRate());
     }
 
+    /** Card value including grade and foil. */
+    public long value(CardDefinition def, Condition condition, int grade, boolean foil, Settings settings) {
+        return Math.max(1, Math.round(value(def, condition, grade, settings) * settings.finish(foil)));
+    }
+
+    /** What the buylist pays for a card with this grade and finish. */
+    public static long price(CardDefinition def, Condition condition, int grade, boolean foil, Settings settings) {
+        return Math.max(1, Math.round(price(def, condition, grade, settings) * settings.finish(foil)));
+    }
+
     /** Card value including its grade (0 = ungraded). */
     public long value(CardDefinition def, Condition condition, int grade, Settings settings) {
         return Math.max(1, Math.round(def.baseValue() * condition.multiplier()
@@ -140,7 +150,7 @@ public final class BuylistService {
                     result.unknown.add(id);
                     continue;
                 }
-                long value = price(def, condition, record.grade(), settings);
+                long value = price(def, condition, record.grade(), record.foil(), settings);
                 if (!Storage.markCardSold(c, id, playerId, value, now)) {
                     result.fake.add(id);
                     continue;

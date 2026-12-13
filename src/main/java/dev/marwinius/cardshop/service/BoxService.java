@@ -71,19 +71,19 @@ public final class BoxService {
             }
             def = pool.get(random.nextInt(pool.size()));
         }
-        return new Pull(def, Weighted.pick(conditions, random));
+        return new Pull(def, Weighted.pick(conditions, random), random.nextDouble() < settings.foilChance());
     }
 
     /** Saves a card for a player: in storage, or waiting to be handed into the inventory. */
-    static Revealed save(Connection c, UUID player, Pull pull, boolean toStorage, String source, double rate)
+    static Revealed save(Connection c, UUID player, Pull pull, boolean toStorage, String source, Settings settings)
             throws SQLException {
         long now = System.currentTimeMillis();
         CardRecord record = new CardRecord(UUID.randomUUID(), pull.def().id(), pull.condition().id(), player,
-                toStorage ? CardRecord.STORED : CardRecord.ACTIVE, now, 0);
+                toStorage ? CardRecord.STORED : CardRecord.ACTIVE, now, 0, pull.foil());
         Storage.insertCard(c, record, source);
         Storage.addToCollection(c, player, pull.def().id(), now);
         return new Revealed(record, pull.def(), pull.condition(),
-                BuylistService.price(pull.def(), pull.condition(), rate));
+                BuylistService.price(pull.def(), pull.condition(), 0, pull.foil(), settings));
     }
 
     // ---- Opening ----
@@ -134,7 +134,7 @@ public final class BoxService {
             StringBuilder summary = new StringBuilder();
             for (int i = 0; i < count * box.cards(); i++) {
                 Pull pull = roll(box, luck, cards, settings, ThreadLocalRandom.current());
-                revealed.add(save(c, id, pull, toStorage, "box:" + box.id(), settings.buylistRate()));
+                revealed.add(save(c, id, pull, toStorage, "box:" + box.id(), settings));
                 summary.append(' ').append(pull.def().id()).append('/').append(pull.condition().id());
             }
             Storage.audit(c, id, "BOX_OPEN", count + "x " + box.id() + " ->" + summary);

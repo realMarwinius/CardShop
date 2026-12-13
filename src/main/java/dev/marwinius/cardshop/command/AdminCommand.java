@@ -83,7 +83,7 @@ public final class AdminCommand implements TabExecutor {
         line(sender, "finishsales <player>", "customers buy everything on the shelves now");
         line(sender, "givekeys <player> <amount>", "test key boxes");
         line(sender, "freebox <player>", "make the free box ready again");
-        line(sender, "buildshop [player] confirm", "build a ready island shop here");
+        line(sender, "buildshop [1-3] [player] confirm", "build an island shop (level 1-3) here");
         line(sender, "reset <player>", "wipe a player's cards, packs and collection, reset coins");
         line(sender, "reload", "reload config.yml and cards.yml");
     }
@@ -513,9 +513,12 @@ public final class AdminCommand implements TabExecutor {
         }
         boolean confirm = false;
         Player owner = admin;
+        int level = 1;
         for (int i = 1; i < args.length; i++) {
             if (args[i].equalsIgnoreCase("confirm")) {
                 confirm = true;
+            } else if (args[i].matches("[1-9]")) {
+                level = Math.min(dev.marwinius.cardshop.service.ShopBuilder.MAX_LEVEL, Integer.parseInt(args[i]));
             } else {
                 owner = plugin.getServer().getPlayerExact(args[i]);
                 if (owner == null) {
@@ -525,10 +528,10 @@ public final class AdminCommand implements TabExecutor {
             }
         }
         if (!confirm) {
-            plugin.shopBuilder().describe(admin);
+            plugin.shopBuilder().describe(admin, level);
             return;
         }
-        plugin.shopBuilder().build(admin, owner);
+        plugin.shopBuilder().buildHere(admin, owner, level);
     }
 
     private void reload(CommandSender sender) {
@@ -590,7 +593,7 @@ public final class AdminCommand implements TabExecutor {
             return Completion.matching(args[args.length - 1], plugin.settings().packs().keySet());
         }
         if (sub.equals("buildshop") && args.length >= 2) {
-            List<String> options = new ArrayList<>(List.of("confirm"));
+            List<String> options = new ArrayList<>(List.of("confirm", "1", "2", "3"));
             if (args.length == 2) {
                 options.addAll(Completion.players(plugin, ""));
             }

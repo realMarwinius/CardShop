@@ -141,15 +141,17 @@ public final class BattleService {
                 Pull b = BoxService.roll(box, 0, cards, settings, ThreadLocalRandom.current());
                 mine.add(a);
                 theirs.add(b);
-                myTotal += dev.marwinius.cardshop.item.ItemFactory.cardValue(a.def(), a.condition());
-                theirTotal += dev.marwinius.cardshop.item.ItemFactory.cardValue(b.def(), b.condition());
+                myTotal += dev.marwinius.cardshop.item.ItemFactory.cardValue(a.def(), a.condition(), a.foil(),
+                        settings.foilMultiplier());
+                theirTotal += dev.marwinius.cardshop.item.ItemFactory.cardValue(b.def(), b.condition(), b.foil(),
+                        settings.foilMultiplier());
             }
             // 1 = the clicking player wins, -1 = the opponent wins, 0 = draw (everyone keeps their own)
             int winner = Long.compare(myTotal, theirTotal);
             UUID mineTo = winner < 0 ? opponentId : id;
             UUID theirsTo = winner > 0 ? id : opponentId;
-            List<Revealed> myCards = keep(c, mine, mineTo, settings.buylistRate());
-            List<Revealed> theirCards = keep(c, theirs, theirsTo, settings.buylistRate());
+            List<Revealed> myCards = keep(c, mine, mineTo, settings);
+            List<Revealed> theirCards = keep(c, theirs, theirsTo, settings);
             Storage.audit(c, id, "BATTLE", count + "x " + box.id() + " vs "
                     + (opponentId == null ? "bot" : opponentId) + " " + myTotal + ":" + theirTotal);
             Progress.Result myProgress = reward(c, id, cost, cards, game);
@@ -192,14 +194,15 @@ public final class BattleService {
     }
 
     /** Saves the cards into the owner's storage. Cards going to the bot are not saved. */
-    private static List<Revealed> keep(Connection c, List<Pull> pulls, UUID owner, double rate) throws SQLException {
+    private static List<Revealed> keep(Connection c, List<Pull> pulls, UUID owner, Settings settings)
+            throws SQLException {
         List<Revealed> result = new ArrayList<>();
         for (Pull pull : pulls) {
             if (owner == null) {
                 result.add(new Revealed(null, pull.def(), pull.condition(),
-                        BuylistService.price(pull.def(), pull.condition(), rate)));
+                        BuylistService.price(pull.def(), pull.condition(), 0, pull.foil(), settings)));
             } else {
-                result.add(BoxService.save(c, owner, pull, true, "battle", rate));
+                result.add(BoxService.save(c, owner, pull, true, "battle", settings));
             }
         }
         return result;

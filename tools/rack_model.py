@@ -223,6 +223,34 @@ add([-0.9, 22.4, -0.3], [1.4, 23.2, 3], 'gold', both=True)
 add([-0.3, 23.2, 0.6], [0.8, 24.6, 1.8], 'gold', both=True)
 
 
+# ---- counter case: a low velvet tray, 2 blocks wide, where 4 cards lie (tilted a little toward customers) ----
+CASE = []
+
+
+def add_case(frm, to, tex, **kw):
+    CASE.append(box(frm, to, tex, **kw))
+
+
+add_case([-8, 0, 3], [24, 1, 13.5], 'dark')                       # base
+add_case([-7.5, 1, 3.5], [23.5, 1.3, 13], 'velvet', faces=('up',))  # velvet bed
+add_case([-8, 1, 13], [24, 2, 13.5], 'gold')                      # rim front
+add_case([-8, 1, 3], [24, 2.6, 3.5], 'gold')                      # rim back (a bit higher)
+add_case([-8, 1, 3.5], [-7.5, 2, 13], 'gold')                     # rim sides
+add_case([23.5, 1, 3.5], [24, 2, 13], 'gold')
+for x in (0, 8, 16):                                              # dividers between the 4 cards
+    add_case([x - 0.2, 1, 3.5], [x + 0.2, 1.6, 13], 'gold', faces=('up', 'east', 'west', 'south'))
+for x in (-7.6, 23.1):                                            # little corner posts
+    add_case([x, 2, 3], [x + 0.5, 3.4, 3.5], 'gold')
+
+
+def case_model():
+    return {
+        'textures': {k: f'{NS}:item/shelf/{k}' for k in ('dark', 'gold', 'velvet')} | {'particle': f'{NS}:item/shelf/dark'},
+        'elements': CASE,
+        'display': {'fixed': {'rotation': [0, 180, 0], 'translation': [0, 0, 0], 'scale': [1, 1, 1]}},
+    }
+
+
 def model():
     return {
         # textures must be under textures/item/ (or block/), other folders are not loaded into the atlas
@@ -238,19 +266,21 @@ def write(out):
         p = os.path.join(out, 'assets', NS, 'textures', 'item', 'shelf', name + '.png')
         os.makedirs(os.path.dirname(p), exist_ok=True)
         img.save(p)
-    for sub, data in (('models', model()),
-                      ('items', {'model': {'type': 'minecraft:model', 'model': f'{NS}:shelf/rack'}})):
-        p = os.path.join(out, 'assets', NS, sub, 'shelf', 'rack.json')
-        os.makedirs(os.path.dirname(p), exist_ok=True)
-        json.dump(data, open(p, 'w'))
+    for name, data in (('rack', model()), ('case', case_model())):
+        for sub, content in (('models', data),
+                             ('items', {'model': {'type': 'minecraft:model', 'model': f'{NS}:shelf/{name}'}})):
+            p = os.path.join(out, 'assets', NS, sub, 'shelf', name + '.json')
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            json.dump(content, open(p, 'w'))
 
 
 # ---- preview: a small ray tracer so the shape and textures can be checked without the game ----
 
-def preview(path, cards=True, size=(560, 720), card_texture=None):
+def preview(path, cards=True, size=(560, 720), card_texture=None, elements=None, spots=None, tilt=10,
+            centre=(8, 13, 8), scale=15):
     import numpy as np
     tex = {k: np.asarray(v.convert('RGB'), dtype=float) for k, v in textures().items()}
-    boxes = [(e['from'], e['to'], e['faces'], e.get('light_emission', 0)) for e in ELEMENTS]
+    boxes = [(e['from'], e['to'], e['faces'], e.get('light_emission', 0)) for e in (elements or ELEMENTS)]
     card_files = []
     if cards:  # real card textures (from the generated pack), tilted like in-game (10 degrees back)
         base = os.path.join(os.path.dirname(HERE), 'resourcepack', 'assets', NS, 'textures', 'item', 'card')
@@ -266,9 +296,8 @@ def preview(path, cards=True, size=(560, 720), card_texture=None):
     fwd = np.array([math.sin(yaw) * math.cos(pitch), -math.sin(pitch), -math.cos(yaw) * math.cos(pitch)])
     right = np.array([math.cos(yaw), 0, math.sin(yaw)])
     up = np.cross(right, fwd)
-    scale = 15
     ys, xs = np.mgrid[0:H, 0:W]
-    centre = np.array([8, 13, 8])
+    centre = np.array(centre)
     orig = (centre - fwd * 60)[None, None, :] + ((xs - W / 2) / scale)[..., None] * right \
         + ((H / 2 - ys) / scale)[..., None] * up
     best = np.full((H, W), np.inf)
@@ -278,13 +307,13 @@ def preview(path, cards=True, size=(560, 720), card_texture=None):
     inv = 1 / np.where(d == 0, 1e-9, d)
     items = list(boxes)
     if cards:
-        for i, (cx, cy, cz) in enumerate(((4, 8.3, 12), (12, 8.3, 12), (4, 15.3, 5.5), (12, 15.3, 5.5))):
+        for i, (cx, cy, cz) in enumerate(spots or ((4, 8.3, 12), (12, 8.3, 12), (4, 15.3, 5.5), (12, 15.3, 5.5))):
             items.append(('card', (cx, cy, cz), card_files[i]))
     for item in items:
         if item[0] == 'card':
             cx, cy, cz = item[1]
             # an 8px square tilted back by 10 degrees around its middle
-            t = math.radians(10)
+            t = math.radians(tilt)
             n = np.array([0, math.sin(t), math.cos(t)])
             denom = d @ n
             tt = ((np.array([cx, cy, cz]) - orig) @ n) / denom
@@ -336,4 +365,7 @@ def preview(path, cards=True, size=(560, 720), card_texture=None):
 
 if __name__ == '__main__':
     preview(os.path.join(HERE, 'rack_preview.png'))
+    # counter case: cards 75 degrees back = lying, tilted 15 degrees toward the customer
+    preview('/tmp/case_preview.png', elements=CASE, spots=[(-4, 2.4, 8.2), (4, 2.4, 8.2), (12, 2.4, 8.2), (20, 2.4, 8.2)],
+            tilt=75, centre=(8, 2, 8), scale=12, size=(620, 360))
     print(len(ELEMENTS), 'elements')

@@ -39,6 +39,13 @@ public final class Msg {
     }
 
     /** 12345 -> "12,345" */
+    /** "any moment", "about 40s" or "about 3 min". */
+    public static String soon(long millis) {
+        long seconds = millis / 1000;
+        return seconds <= 5 ? "any moment" : seconds < 90 ? "about " + seconds + "s"
+                : "about " + Math.round(seconds / 60.0) + " min";
+    }
+
     public static String coins(long amount) {
         return String.format(Locale.US, "%,d", amount);
     }

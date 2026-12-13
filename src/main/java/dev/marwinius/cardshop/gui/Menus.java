@@ -63,6 +63,8 @@ public final class Menus {
             for (String name : stat) {
                 stats.put(name, Storage.getStat(c, id, name));
             }
+            stats.put("island_level", (long) Storage.islandLevel(c, id));
+            stats.put("rating", (long) ShopService.rating(c, id));
             return new Profile(Math.max(0, Storage.getCoins(c, id)), Storage.getXp(c, id), quests, stats);
         };
     }
@@ -108,7 +110,13 @@ public final class Menus {
         var game = plugin.settings().gameplay();
         load(player, c -> new RackMenu.Data(Storage.storedCards(c, id), ShopService.slots(Storage.listings(c, id)),
                         ShopService.openShelves(c, id, game)),
-                (p, data) -> new RackMenu(plugin, data, rack, tier, fromWorld, page));
+                (p, data) -> new RackMenu(plugin, data, rack, plugin.customers().displayName(id, rack), tier,
+                        fromWorld, page));
+    }
+
+    /** The shops of all players, best first. */
+    public void islands(Player player) {
+        load(player, c -> Storage.islands(c, 36), (p, rows) -> new IslandsMenu(plugin, p, rows));
     }
 
     public void quests(Player player) {

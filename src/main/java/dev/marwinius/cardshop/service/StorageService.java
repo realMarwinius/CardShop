@@ -74,7 +74,7 @@ public final class StorageService {
                         || (card != null ? !record.uuid().equals(card) : def.rarity().ordinal() > upTo.ordinal())) {
                     continue;
                 }
-                long price = BuylistService.price(def, condition, record.grade(), settings);
+                long price = BuylistService.price(def, condition, record.grade(), record.foil(), settings);
                 if (Storage.sellStored(c, record.uuid(), id, price, now)) {
                     total += price;
                     sold++;

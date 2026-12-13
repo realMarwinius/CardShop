@@ -21,7 +21,10 @@ public record Gameplay(String secretCard, int secretOneIn,
                        List<Quest> quests, Map<String, Long> setRewards) {
 
     /** A price tier in the card shop. */
-    public record Tier(String id, String name, double value, int seconds) {
+    /**
+     * A price tier in the card shop. speed multiplies how long customers take: 0.5 = twice as fast.
+     */
+    public record Tier(String id, String name, double value, double speed) {
     }
 
     /** One possible grading result. */
@@ -50,8 +53,11 @@ public record Gameplay(String secretCard, int secretOneIn,
         ConfigurationSection t = cfg.getConfigurationSection("shop.tiers");
         if (t != null) {
             for (String id : t.getKeys(false)) {
-                tiers.put(id, new Tier(id, t.getString(id + ".name", id),
-                        t.getDouble(id + ".value"), Math.max(1, t.getInt(id + ".seconds"))));
+                // Old configs have "seconds" (2 min / 10 min / 30 min); they now map to a speed.
+                double speed = t.contains(id + ".speed") ? t.getDouble(id + ".speed")
+                        : t.getInt(id + ".seconds", 600) <= 300 ? 0.5 : t.getInt(id + ".seconds", 600) <= 900 ? 1.0 : 2.0;
+                tiers.put(id, new Tier(id, t.getString(id + ".name", id), t.getDouble(id + ".value"),
+                        Math.max(0.1, Math.min(10, speed))));
             }
         }
         if (tiers.isEmpty()) {

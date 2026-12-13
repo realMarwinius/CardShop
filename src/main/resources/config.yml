@@ -131,15 +131,21 @@ secret:
 # No NPCs or entities: a sale is just a timestamp, so it costs the server next to nothing.
 # value = share of the card value the customer pays, seconds = average wait.
 shop:
+  # How long customers take for a card, in seconds: base + per-digit x (digits of the card value), times the
+  # price tier's speed. Cheap cards (15-20 coins) take about 30s at "Fair Price".
+  sale-time:
+    base: 15
+    per-digit: 10
   base-shelves: 3
   max-shelves: 9
   # One more shelf every this many levels
   levels-per-shelf: 2
   xp-per-sale: 10
+  # value = share of the card value the customer pays, speed = how long they take (0.5 = twice as fast)
   tiers:
-    quick:   { name: "Quick Sale", value: 0.50, seconds: 120 }
-    fair:    { name: "Fair Price", value: 0.70, seconds: 600 }
-    premium: { name: "Premium",    value: 0.90, seconds: 1800 }
+    quick:   { name: "Quick Sale", value: 0.50, speed: 0.5 }
+    fair:    { name: "Fair Price", value: 0.70, speed: 1.0 }
+    premium: { name: "Premium",    value: 0.90, speed: 2.0 }
 
 # Your card shop in the world (/shop set ...): villager customers walk from your door to your counter and buy
 # your shelf cards. A shop only comes alive while a player is near it, so empty shops cost nothing.
@@ -150,14 +156,34 @@ shop-world:
   worlds: []
   # A shop is active while any player is this close to its counter
   view-distance: 32
-  customers-per-shop: 2
-  max-customers: 30
+  customers-per-shop: 4
+  max-customers: 40
   # Chance per second that someone comes in just to look around (when no one is buying)
   browse-chance: 0.04
   # Blocks per tick (0.12 = normal walking)
   walk-speed: 0.12
   # Longest path from door to counter, in blocks
   max-path-length: 40
+  # Customers with a wish ("Got any Nether card?"): chance per second, how long they wait, extra coins
+  wish-chance: 0.01
+  wish-seconds: 150
+  wish-bonus: 0.3
+
+# Every player gets their own island shop in an empty world made by CardShop. Visitors can only look around.
+islands:
+  enabled: true
+  world: cardshop_islands
+  height: 100
+  # Blocks between islands
+  spacing: 300
+  # Coins and player level to expand the island to level 2 and to level 3
+  expand-cost: [25000, 100000]
+  expand-level: [6, 12]
+
+# Shiny foil versions of cards: chance per pulled card and value multiplier
+foil:
+  chance: 0.03
+  multiplier: 2.0
 
 # Grading (/grade with a card in hand). A card can be graded ONCE.
 # fee = share of the card value. weight = chance, multiplier = effect on the value.

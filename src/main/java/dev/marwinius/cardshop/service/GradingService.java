@@ -90,7 +90,7 @@ public final class GradingService {
             Progress.Result progress = new Progress.Result();
             Progress.quest(c, playerId, Gameplay.QUEST_GRADE, 1, game, progress);
             CardRecord graded = new CardRecord(record.uuid(), record.cardId(), record.conditionId(), playerId,
-                    CardRecord.ACTIVE, record.createdAt(), grade);
+                    CardRecord.ACTIVE, record.createdAt(), grade, record.foil());
             return new Outcome(null, graded, fee, before,
                     plugin.buylist().value(def, condition, grade, settings), progress);
         }).whenComplete((outcome, error) -> plugin.sync(() -> {

@@ -23,7 +23,9 @@ public final class HubMenu extends Menu {
                 "Coins: " + Msg.coins(profile.coins()),
                 "Shelves: " + Math.min(9, game.shelves(level) + (int) profile.stat("up_shelves")),
                 "Prestige: " + profile.stat("prestige"),
-                "Keys: " + profile.stat("keys")), null)));
+                "Keys: " + profile.stat("keys"),
+                "Shop rating: " + dev.marwinius.cardshop.service.ShopService.starText((int) profile.stat("rating"))),
+                null)));
         set(20, icon(Material.CHEST, "Card Boxes", NamedTextColor.GOLD,
                 lore(List.of("A free box every few minutes", "and paid boxes."), null, "open boxes")));
         set(22, icon(Material.IRON_SWORD, "Box Battles", NamedTextColor.RED,
@@ -46,6 +48,10 @@ public final class HubMenu extends Menu {
                 List.of("Hold a card, then click.", "Can raise or lower its value.", "Once per card."),
                 List.of("Fee: " + Math.round(game.gradeFee() * 100) + "% of card value",
                         "Minimum: " + Msg.coins(game.minGradeFee())), "grade the held card")));
+        set(38, icon(Material.OAK_DOOR, "My Island", NamedTextColor.GREEN,
+                lore(List.of("Go to your own card shop."), null, "go to your island")));
+        set(42, icon(Material.SPYGLASS, "Visit Shops", NamedTextColor.AQUA,
+                lore(List.of("Look around other", "players' shops."), null, "see all shops")));
         set(40, icon(Material.EMERALD, "Buylist", NamedTextColor.GREEN,
                 lore(List.of("Sell instantly, for less."), null, "open the buylist")));
         set(BACK_SLOT, icon(Material.BARRIER, "Close", NamedTextColor.RED, lore(null, null, "close")));
@@ -68,6 +74,11 @@ public final class HubMenu extends Menu {
                 plugin.grading().gradeHand(player);
             }
             case 40 -> plugin.menus().buylist(player, null);
+            case 38 -> {
+                player.closeInventory();
+                plugin.islands().home(player);
+            }
+            case 42 -> plugin.menus().islands(player);
             case BACK_SLOT -> player.closeInventory();
             default -> {
             }

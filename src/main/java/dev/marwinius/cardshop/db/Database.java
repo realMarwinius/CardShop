@@ -87,6 +87,7 @@ public final class Database {
             addColumnIfMissing("cards", "delivered", "INTEGER NOT NULL DEFAULT 1");
             addColumnIfMissing("packs", "delivered", "INTEGER NOT NULL DEFAULT 1");
             addColumnIfMissing("cards", "grade", "INTEGER NOT NULL DEFAULT 0");
+            addColumnIfMissing("cards", "foil", "INTEGER NOT NULL DEFAULT 0");
             st.execute("""
                     CREATE TABLE IF NOT EXISTS listings (
                         card_uuid TEXT PRIMARY KEY,
@@ -133,6 +134,13 @@ public final class Database {
                         z      REAL NOT NULL,
                         yaw    REAL NOT NULL,
                         PRIMARY KEY (player, kind, idx)
+                    )""");
+            st.execute("""
+                    CREATE TABLE IF NOT EXISTS islands (
+                        player TEXT PRIMARY KEY,
+                        idx    INTEGER NOT NULL UNIQUE,
+                        level  INTEGER NOT NULL DEFAULT 1,
+                        built  INTEGER NOT NULL DEFAULT 0
                     )""");
             st.execute("CREATE INDEX IF NOT EXISTS idx_cards_owner ON cards(owner, status, delivered)");
             st.execute("CREATE INDEX IF NOT EXISTS idx_packs_owner ON packs(owner, status, delivered)");

@@ -51,7 +51,7 @@ public abstract class CardPageMenu extends Menu {
     protected long value(CardRecord record) {
         CardDefinition def = plugin.cards().get(record.cardId());
         Condition condition = plugin.settings().condition(record.conditionId());
-        return plugin.buylist().value(def, condition, record.grade(), plugin.settings());
+        return plugin.buylist().value(def, condition, record.grade(), record.foil(), plugin.settings());
     }
 
     protected ItemStack item(CardRecord record, String action) {

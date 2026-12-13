@@ -71,8 +71,10 @@ public final class CustomerService implements Listener {
     private static final int MAX_PATH_POINTS = 8;
     private static final int MAX_AGE_TICKS = 20 * 120;
     /** Card racks per shop, and cards per rack. */
-    private static final int MAX_RACKS = 3;
+    private static final int MAX_RACKS = ShopService.MAX_SHELVES / ShopService.PER_RACK;
     private static final int PER_RACK = ShopService.PER_RACK;
+    /** Where queueing customers stand, sideways from the counter spot (in blocks). */
+    private static final double[] COUNTER_SPOTS = {0, -1.1, 1.1, -2.2};
 
     /** A saved point: where it is and which way it faces. */
     public record Spot(String world, double x, double y, double z, float yaw) {
@@ -98,6 +100,8 @@ public final class CustomerService implements Listener {
         /** Where each card rack is (its middle), and (optional) where a customer stands to look at it. */
         final List<Spot> shelves = new ArrayList<>();
         final List<Spot> stands = new ArrayList<>();
+        /** Counter cases: cards lie flat on the counter. */
+        final List<Spot> cases = new ArrayList<>();
 
         /** door, waypoints, counter */
         List<Spot> route() {
@@ -123,18 +127,35 @@ public final class CustomerService implements Listener {
         }
     }
 
-    private enum State { ENTER, WALK, SHELF, COUNTER, BUYING, DONE, LEAVE }
+    private enum State { ENTER, WALK, SHELF, COUNTER, WISH, BUYING, DONE, LEAVE }
 
-    /** One card rack in the world: its middle (facing the way its front faces) and where customers stand. */
-    private record Shelf(Location card, Location stand) {
+    /**
+     * One display in the world: a card rack (4 cards standing) or the counter case (4 cards lying, flat = true).
+     * card = its middle, facing the way its front faces; stand = where customers look at it.
+     */
+    private record Shelf(Location card, Location stand, boolean flat) {
+    }
+
+    /** What a customer with a wish is looking for: any card of a set, or a rarity or better. */
+    private record Wish(String set, Rarity rarity, String text) {
+
+        boolean matches(CardDefinition def) {
+            return def != null && (set != null ? def.set().equals(set) : def.rarity().atLeast(rarity));
+        }
     }
 
     private static final class Customer {
         final Villager villager;
-        final UUID card;
-        final String cardId;
-        final String conditionId;
-        final long sellsAt;
+        UUID card;
+        String cardId;
+        String conditionId;
+        long sellsAt;
+        /** A customer with a wish waits at the counter until a matching card is on a display. */
+        Wish wish;
+        long wishUntil;
+        /** Place in the queue at the counter, and where that is. */
+        int queue = -1;
+        Location spot;
         State state = State.ENTER;
         double distance;
         int ticks;
@@ -153,6 +174,10 @@ public final class CustomerService implements Listener {
 
         Customer(Villager villager, Storage.Listing listing) {
             this.villager = villager;
+            take(listing);
+        }
+
+        void take(Storage.Listing listing) {
             this.card = listing == null ? null : listing.card();
             this.cardId = listing == null ? null : listing.cardId();
             this.conditionId = listing == null ? null : listing.conditionId();
@@ -176,8 +201,12 @@ public final class CustomerService implements Listener {
         int open;
         /** Cards a customer has picked up and is carrying to the counter. */
         final Set<UUID> carried = new java.util.HashSet<>();
+        /** Foil cards on display: they sparkle. */
+        final List<Location> foil = new ArrayList<>();
         String rendered = "";
         boolean loading;
+        int rating = 50;
+        Customer wisher;
 
         int slotOf(UUID card) {
             for (int i = 0; i < slots.length; i++) {
@@ -200,12 +229,17 @@ public final class CustomerService implements Listener {
             }
             length = at[at.length - 1];
             counter = points.getLast();
-            if (!place.shelves.isEmpty()) {
-                for (int i = 0; i < place.shelves.size() && i < MAX_RACKS; i++) {
-                    Location stand = i < place.stands.size() ? place.stands.get(i).at(world) : counter;
-                    shelves.add(new Shelf(place.shelves.get(i).at(world), stand));
+            for (Spot spot : place.cases) {
+                if (shelves.size() < MAX_RACKS) {
+                    shelves.add(new Shelf(spot.at(world), counter, true));
                 }
-            } else if (place.display != null) {
+            }
+            if (!place.shelves.isEmpty()) {
+                for (int i = 0; i < place.shelves.size() && shelves.size() < MAX_RACKS; i++) {
+                    Location stand = i < place.stands.size() ? place.stands.get(i).at(world) : counter;
+                    shelves.add(new Shelf(place.shelves.get(i).at(world), stand, false));
+                }
+            } else if (place.display != null && place.cases.isEmpty()) {
                 // three racks side by side at the display spot
                 Location base = place.display.at(world);
                 double yaw = Math.toRadians(place.display.yaw());
@@ -213,7 +247,7 @@ public final class CustomerService implements Listener {
                 for (int i = 0; i < MAX_RACKS; i++) {
                     Location rack = base.clone().add(right.clone().multiply((i - 1) * 1.15));
                     rack.setYaw(place.display.yaw());
-                    shelves.add(new Shelf(rack, counter));
+                    shelves.add(new Shelf(rack, counter, false));
                 }
             }
         }
@@ -264,6 +298,9 @@ public final class CustomerService implements Listener {
     private double browseChance;
     private double speed;
     private double maxPath;
+    private double wishChance;
+    private int wishSeconds;
+    private double wishBonus;
 
     public CustomerService(CardShopPlugin plugin) {
         this.plugin = plugin;
@@ -301,8 +338,11 @@ public final class CustomerService implements Listener {
         enabled = cfg.getBoolean("shop-world.enabled", true);
         worlds = cfg.getStringList("shop-world.worlds");
         viewDistance = Math.max(8, cfg.getDouble("shop-world.view-distance", 32));
-        perShop = Math.max(1, cfg.getInt("shop-world.customers-per-shop", 2));
-        maxCustomers = Math.max(0, cfg.getInt("shop-world.max-customers", 30));
+        perShop = Math.max(1, cfg.getInt("shop-world.customers-per-shop", 4));
+        maxCustomers = Math.max(0, cfg.getInt("shop-world.max-customers", 40));
+        wishChance = Math.max(0, Math.min(1, cfg.getDouble("shop-world.wish-chance", 0.01)));
+        wishSeconds = Math.max(20, cfg.getInt("shop-world.wish-seconds", 150));
+        wishBonus = Math.max(0, cfg.getDouble("shop-world.wish-bonus", 0.3));
         browseChance = Math.max(0, Math.min(1, cfg.getDouble("shop-world.browse-chance", 0.04)));
         speed = Math.max(0.03, Math.min(0.5, cfg.getDouble("shop-world.walk-speed", 0.12)));
         maxPath = Math.max(4, cfg.getDouble("shop-world.max-path-length", 40));
@@ -339,6 +379,7 @@ public final class CustomerService implements Listener {
                     case "display" -> place.display = spot;
                     case "shelf" -> place.shelves.add(spot);
                     case "stand" -> place.stands.add(spot);
+                    case "case" -> place.cases.add(spot);
                     default -> place.path.add(spot);
                 }
             }
@@ -365,6 +406,9 @@ public final class CustomerService implements Listener {
             }
             for (int i = 0; i < place.stands.size(); i++) {
                 add(rows, "stand", i, place.stands.get(i));
+            }
+            for (int i = 0; i < place.cases.size(); i++) {
+                add(rows, "case", i, place.cases.get(i));
             }
         }
         plugin.database().transaction(c -> {
@@ -394,8 +438,8 @@ public final class CustomerService implements Listener {
         }
         lines.add("Door: " + (place != null && place.door != null ? "set" : "not set"));
         lines.add("Counter: " + (place != null && place.counter != null ? "set" : "not set"));
-        lines.add("Card racks: " + (place == null ? 0 : !place.shelves.isEmpty()
-                ? Math.min(MAX_RACKS, place.shelves.size()) : place.display != null ? MAX_RACKS : 0));
+        lines.add("Card displays: " + (place == null ? 0 : Math.min(MAX_RACKS, place.cases.size()
+                + (!place.shelves.isEmpty() ? place.shelves.size() : place.display != null ? 3 : 0))));
         lines.add("Path points: " + (place == null ? 0 : place.path.size()));
         String problem = problem(place);
         lines.add(problem == null ? "Open! Customers come while someone is near." : problem);
@@ -494,7 +538,7 @@ public final class CustomerService implements Listener {
 
     /** Sets up a whole shop at once (used by the shop builder). */
     public void install(UUID owner, Location door, List<Location> path, Location counter, Location display,
-                        List<Location> shelves, List<Location> stands) {
+                        List<Location> shelves, List<Location> stands, List<Location> cases) {
         Place place = new Place();
         place.door = spot(door);
         place.counter = spot(counter);
@@ -504,6 +548,7 @@ public final class CustomerService implements Listener {
         }
         shelves.forEach(shelf -> place.shelves.add(spot(shelf)));
         stands.forEach(stand -> place.stands.add(spot(stand)));
+        cases.forEach(box -> place.cases.add(spot(box)));
         if (plugin.getServer().getPlayer(owner) != null) {
             places.put(owner, place);
         }
@@ -515,11 +560,19 @@ public final class CustomerService implements Listener {
         return new Spot(loc.getWorld().getName(), loc.getX(), loc.getY(), loc.getZ(), loc.getYaw());
     }
 
+    /** "Counter" or "Card Rack N" for a display of a player's shop. */
+    public String displayName(UUID owner, int display) {
+        Place place = places.get(owner);
+        int cases = place == null ? 0 : place.cases.size();
+        return display < cases ? "Counter" : "Card Rack " + (display - cases + 1);
+    }
+
     public void clearShelves(Player player) {
         Place place = places.get(player.getUniqueId());
         if (place != null) {
             place.shelves.clear();
             place.stands.clear();
+            place.cases.clear();
             save(player.getUniqueId(), place);
             sleep(player.getUniqueId());
         }
@@ -585,16 +638,22 @@ public final class CustomerService implements Listener {
             shop.loading = true;
             Shop awakeShop = shop;
             var game = plugin.settings().gameplay();
-            plugin.database().submit(c -> Map.entry(Storage.listings(c, owner),
-                    ShopService.openShelves(c, owner, game))).whenComplete((data, error) ->
+            plugin.database().submit(c -> new Object[]{Storage.listings(c, owner),
+                    ShopService.openShelves(c, owner, game), ShopService.rating(c, owner)}).whenComplete((data, error) ->
                     plugin.sync(() -> {
                         awakeShop.loading = false;
                         if (error == null && active.get(owner) == awakeShop) {
-                            awakeShop.slots = ShopService.slots(data.getKey());
-                            awakeShop.open = data.getValue();
-                            update(awakeShop, data.getKey());
+                            @SuppressWarnings("unchecked")
+                            List<Storage.Listing> listings = (List<Storage.Listing>) data[0];
+                            awakeShop.slots = ShopService.slots(listings);
+                            awakeShop.open = (Integer) data[1];
+                            awakeShop.rating = (Integer) data[2];
+                            update(awakeShop, listings);
                         }
                     }));
+            for (Location sparkle : shop.foil) {
+                shop.world.spawnParticle(Particle.WAX_ON, sparkle, 2, 0.15, 0.2, 0.15, 0);
+            }
         }
     }
 
@@ -605,6 +664,7 @@ public final class CustomerService implements Listener {
             }
         }
         List<Spot> more = new ArrayList<>(place.shelves);
+        more.addAll(place.cases);
         if (place.display != null) {
             more.add(place.display);
         }
@@ -639,8 +699,10 @@ public final class CustomerService implements Listener {
 
     private void update(Shop shop, List<Storage.Listing> listings) {
         render(shop);
+        serveWish(shop);
         long now = System.currentTimeMillis();
         long walk = (long) (shop.length / speed * 50) + 1500;
+        // at most one new customer per second, so they don't all walk in at once
         for (Storage.Listing listing : listings) {
             if (listing.sellsAt() > now + walk) {
                 break;
@@ -648,12 +710,74 @@ public final class CustomerService implements Listener {
             if (reserved.contains(listing.card())) {
                 continue;
             }
-            if (shop.customers.size() >= perShop || !spawn(shop, listing)) {
-                return;
+            if (shop.customers.size() < perShop) {
+                spawn(shop, listing, null);
+            }
+            return;
+        }
+        var random = ThreadLocalRandom.current();
+        double busy = 0.6 + 0.2 * ShopService.stars(shop.rating); // better shops get more visitors
+        if (shop.wisher == null && shop.customers.size() < perShop && random.nextDouble() < wishChance * busy) {
+            spawn(shop, null, wish(random));
+        } else if (shop.customers.size() < Math.min(2, perShop) && random.nextDouble() < browseChance * busy) {
+            spawn(shop, null, null);
+        }
+    }
+
+    /** A random wish: any card of a set, or a Rare/Epic or better card. */
+    private Wish wish(ThreadLocalRandom random) {
+        List<String> sets = new ArrayList<>();
+        for (CardDefinition def : plugin.cards().all()) {
+            if (def.rarity() != Rarity.SECRET && !sets.contains(def.set())) {
+                sets.add(def.set());
             }
         }
-        if (shop.customers.isEmpty() && ThreadLocalRandom.current().nextDouble() < browseChance) {
-            spawn(shop, null);
+        if (!sets.isEmpty() && random.nextDouble() < 0.6) {
+            String set = sets.get(random.nextInt(sets.size()));
+            return new Wish(set, null, "Got any " + Character.toUpperCase(set.charAt(0)) + set.substring(1) + " card?");
+        }
+        Rarity rarity = random.nextDouble() < 0.7 ? Rarity.RARE : Rarity.EPIC;
+        return new Wish(null, rarity, "I'm looking for a " + rarity.displayName() + " or better!");
+    }
+
+    /** If a customer with a wish is waiting and a matching card is on display, they go and get it. */
+    private void serveWish(Shop shop) {
+        Customer c = shop.wisher;
+        if (c == null || c.state != State.WISH || c.card != null) {
+            return;
+        }
+        if (System.currentTimeMillis() > c.wishUntil) {
+            say(c, "Too bad, maybe next time.", NamedTextColor.GRAY);
+            plugin.shop().rate(shop.owner, -5);
+            shop.rating = Math.max(1, shop.rating - 5);
+            shop.wisher = null;
+            leave(shop, c);
+            return;
+        }
+        for (int i = 0; i < shop.slots.length; i++) {
+            Storage.Listing listing = shop.slots[i];
+            if (listing == null || reserved.contains(listing.card()) || shop.carried.contains(listing.card())
+                    || !c.wish.matches(plugin.cards().get(listing.cardId()))) {
+                continue;
+            }
+            c.take(listing);
+            reserved.add(c.card);
+            say(c, "That's the one!", NamedTextColor.GREEN);
+            int rack = i / PER_RACK;
+            if (rack < shop.shelves.size() && !shop.shelves.get(rack).flat()) {
+                c.shelf = rack;
+                leaveQueue(c);
+                walk(c, c.spot, shop.shelves.get(rack).stand(), State.SHELF);
+            } else {
+                c.state = State.COUNTER;
+                c.ticks = 0;
+                c.wait = 30;
+                c.carrying = true;
+                shop.carried.add(c.card);
+                hold(c);
+                render(shop);
+            }
+            return;
         }
     }
 
@@ -661,7 +785,7 @@ public final class CustomerService implements Listener {
 
     /** Shows every rack with its cards (face-down cards mark the free spots). Only rebuilt when something changed. */
     private void render(Shop shop) {
-        StringBuilder key = new StringBuilder().append(shop.open);
+        StringBuilder key = new StringBuilder().append(shop.open).append('/').append(ShopService.stars(shop.rating));
         for (Storage.Listing listing : shop.slots) {
             key.append(',').append(listing == null ? "-" : listing.card() + (shop.carried.contains(listing.card())
                     ? "c" : ""));
@@ -673,12 +797,13 @@ public final class CustomerService implements Listener {
         shop.rendered = key.toString();
         float yawOffset = plugin.settings().displayYawOffset();
         for (int r = 0; r < shop.shelves.size(); r++) {
+            boolean flat = shop.shelves.get(r).flat();
             Location anchor = shop.shelves.get(r).card().clone();
             anchor.setYaw(anchor.getYaw() + yawOffset);
             anchor.setPitch(0);
             shop.shown.add(shop.world.spawn(anchor, ItemDisplay.class, d -> {
                 setup(d);
-                d.setItemStack(plugin.items().rack());
+                d.setItemStack(flat ? plugin.items().counterCase() : plugin.items().rack());
                 d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
                 d.setTransformation(scaled(plugin.settings().itemModels() ? 1f : 0.8f));
             }));
@@ -687,7 +812,7 @@ public final class CustomerService implements Listener {
             for (int i = 0; i < PER_RACK; i++) {
                 int spot = r * PER_RACK + i;
                 Storage.Listing listing = spot < shop.slots.length ? shop.slots[spot] : null;
-                Location at = cardSpot(anchor, i);
+                Location at = flat ? caseSpot(anchor, i) : cardSpot(anchor, i);
                 if (listing != null) {
                     cards++;
                     if (shop.carried.contains(listing.card())) {
@@ -696,22 +821,34 @@ public final class CustomerService implements Listener {
                     CardDefinition def = plugin.cards().get(listing.cardId());
                     Condition condition = plugin.settings().condition(listing.conditionId());
                     if (def != null && condition != null) {
-                        showItem(shop, at, plugin.items().createCardPreview(def, condition, listing.grade()));
+                        showItem(shop, at, plugin.items().createCardPreview(def, condition, listing.grade(),
+                                listing.foil()), flat);
+                        if (listing.foil()) {
+                            shop.foil.add(at);
+                        }
                     }
                 } else if (spot < shop.open) {
                     free++;
-                    showItem(shop, at, plugin.items().cardBack(null));
+                    showItem(shop, at, plugin.items().cardBack(null), flat);
                 }
             }
             String status = cards + " for sale" + (free > 0 ? ", " + free + " free" : "")
                     + (cards + free < PER_RACK ? ", " + (PER_RACK - cards - free) + " locked" : "");
-            showText(shop, anchor.clone().add(0, 1.0, 0), Component.text("Card Rack " + (r + 1), NamedTextColor.GOLD)
-                    .append(Component.newline())
-                    .append(Component.text(status, NamedTextColor.GRAY)));
+            showText(shop, anchor.clone().add(0, flat ? 0.45 : 1.0, 0),
+                    Component.text(flat ? "Counter" : "Card Rack " + (r + 1), NamedTextColor.GOLD)
+                            .append(Component.newline())
+                            .append(Component.text(status, NamedTextColor.GRAY)));
+            if (flat && r == 0) {
+                Player owner = plugin.getServer().getPlayer(shop.owner);
+                showText(shop, anchor.clone().add(0, 1.0, 0), Component.text(ShopService.starText(shop.rating) + " ",
+                                NamedTextColor.YELLOW)
+                        .append(Component.text((owner == null ? "Card" : owner.getName() + "'s Card") + " Shop",
+                                NamedTextColor.GOLD)));
+            }
             Interaction hitbox = shop.world.spawn(anchor.clone().add(0, -0.5, 0), Interaction.class, d -> {
                 setup(d);
-                d.setInteractionWidth(1.05f);
-                d.setInteractionHeight(1.65f);
+                d.setInteractionWidth(flat ? 2.1f : 1.05f);
+                d.setInteractionHeight(flat ? 0.7f : 1.65f);
                 d.setResponsive(true);
             });
             shop.shown.add(hitbox);
@@ -723,6 +860,15 @@ public final class CustomerService implements Listener {
      * Where card i sits on a rack: 0 and 1 on the low step in front, 2 and 3 on the high step behind.
      * Matches the rack model in tools/rack_model.py (1 block = 16 model pixels, middle at 8,8,8).
      */
+    /** Where card i lies in the counter case: four in a row (see the case model in tools/rack_model.py). */
+    private static Location caseSpot(Location anchor, int i) {
+        double yaw = Math.toRadians(anchor.getYaw());
+        Vector right = new Vector(Math.cos(yaw), 0, Math.sin(yaw));
+        Location at = anchor.clone().add(right.multiply((i - 1.5) * 0.5)).add(0, (2.4 - 8) / 16, 0);
+        at.setYaw(anchor.getYaw());
+        return at;
+    }
+
     private static Location cardSpot(Location anchor, int i) {
         double yaw = Math.toRadians(anchor.getYaw());
         Vector front = new Vector(-Math.sin(yaw), 0, Math.cos(yaw));
@@ -736,15 +882,15 @@ public final class CustomerService implements Listener {
         return at;
     }
 
-    private void showItem(Shop shop, Location at, ItemStack item) {
+    /** A card on a display: leaning back on a rack, or lying (tilted toward customers) in the counter case. */
+    private void showItem(Shop shop, Location at, ItemStack item, boolean flat) {
         shop.shown.add(shop.world.spawn(at, ItemDisplay.class, d -> {
             setup(d);
             d.setItemStack(item);
             d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
-            // leaning back a little against the rack, like in tools/rack_preview.png
             d.setTransformation(new Transformation(new Vector3f(),
-                    new Quaternionf().rotateX((float) Math.toRadians(-10)), new Vector3f(0.5f, 0.5f, 0.5f),
-                    new Quaternionf()));
+                    new Quaternionf().rotateX((float) Math.toRadians(flat ? -75 : -10)),
+                    new Vector3f(0.5f, 0.5f, 0.5f), new Quaternionf()));
         }));
     }
 
@@ -758,6 +904,7 @@ public final class CustomerService implements Listener {
     }
 
     private void hideCards(Shop shop) {
+        shop.foil.clear();
         for (Entity entity : shop.shown) {
             clicks.remove(entity.getUniqueId());
             entity.remove();
@@ -779,6 +926,10 @@ public final class CustomerService implements Listener {
     // ---- Customers ----
 
     private boolean spawn(Shop shop, Storage.Listing listing) {
+        return spawn(shop, listing, null);
+    }
+
+    private boolean spawn(Shop shop, Storage.Listing listing, Wish wish) {
         if (customerCount() >= maxCustomers) {
             return false;
         }
@@ -793,10 +944,14 @@ public final class CustomerService implements Listener {
             v.setAdult();
             v.setVillagerType(TYPES.get(random.nextInt(TYPES.size())));
             v.setProfession(JOBS.get(random.nextInt(JOBS.size())));
-            v.setVillagerLevel(1 + random.nextInt(5));
+            v.setVillagerLevel(wish != null ? 5 : 1 + random.nextInt(5));
             v.getEquipment().setItemInMainHandDropChance(0f);
         });
         Customer customer = new Customer(villager, listing);
+        customer.wish = wish;
+        if (wish != null) {
+            shop.wisher = customer;
+        }
         if (customer.card != null) {
             reserved.add(customer.card);
         }
@@ -852,7 +1007,7 @@ public final class CustomerService implements Listener {
                     c.state = c.after;
                     c.ticks = 0;
                     if (c.state == State.COUNTER) {
-                        atCounter(c);
+                        atCounter(shop, c);
                     }
                 }
             }
@@ -873,19 +1028,30 @@ public final class CustomerService implements Listener {
                     }
                 }
                 if (c.ticks >= 55) {
-                    walk(c, c.walkTo, shop.counter, State.COUNTER);
+                    toCounter(shop, c, c.walkTo);
+                }
+            }
+            case WISH -> {
+                if (c.ticks % 120 == 1) {
+                    say(c, c.wish.text() + " (+" + Math.round(wishBonus * 100) + "%)", NamedTextColor.AQUA);
+                }
+                if (c.ticks % 25 == 0) {
+                    Location look = c.spot.clone();
+                    look.setYaw(look.getYaw() + random.nextInt(-40, 41));
+                    c.villager.teleport(look);
                 }
             }
             case COUNTER -> {
                 if (c.ticks % 25 == 0) { // looks over the cards
-                    Location look = shop.counter.clone();
+                    Location look = c.spot.clone();
                     look.setYaw(look.getYaw() + random.nextInt(-25, 26));
                     look.setPitch(15 + random.nextInt(20));
                     c.villager.teleport(look);
                 }
                 if (c.ticks >= c.wait) {
                     if (c.card == null) {
-                        leave(c);
+                        browsed(shop, c);
+                        leave(shop, c);
                     } else {
                         buy(shop, c);
                     }
@@ -893,15 +1059,15 @@ public final class CustomerService implements Listener {
             }
             case BUYING -> {
                 if (c.ticks > 200) {
-                    leave(c);
+                    leave(shop, c);
                 }
             }
             case DONE -> {
                 if (c.hop && c.ticks <= 10) {
-                    c.villager.teleport(shop.counter.clone().add(0, Math.sin(c.ticks / 10.0 * Math.PI) * 0.45, 0));
+                    c.villager.teleport(c.spot.clone().add(0, Math.sin(c.ticks / 10.0 * Math.PI) * 0.45, 0));
                 }
                 if (c.ticks >= 50) {
-                    leave(c);
+                    leave(shop, c);
                 }
             }
             case LEAVE -> {
@@ -913,32 +1079,74 @@ public final class CustomerService implements Listener {
         return true;
     }
 
-    /** At the counter after the walk in: first go to the shelf, if the shop has walk-up shelves. */
+    /** At the counter after the walk in: first go to the display, if it is one customers walk up to. */
     private void arrived(Shop shop, Customer c) {
         c.villager.teleport(shop.counter);
         var random = ThreadLocalRandom.current();
-        int shelf = -1; // which rack
+        int shelf = -1; // which display
         if (c.card != null) {
             int spot = shop.slotOf(c.card);
             shelf = spot < 0 ? -1 : spot / PER_RACK;
-        } else if (shop.open > 0 && !shop.shelves.isEmpty() && random.nextDouble() < 0.75) {
-            int racksInUse = Math.min(shop.shelves.size(), (shop.open + PER_RACK - 1) / PER_RACK);
-            shelf = random.nextInt(racksInUse);
+        } else if (c.wish == null && shop.open > 0 && !shop.shelves.isEmpty() && random.nextDouble() < 0.75) {
+            int inUse = Math.min(shop.shelves.size(), (shop.open + PER_RACK - 1) / PER_RACK);
+            shelf = random.nextInt(inUse);
         }
         c.shelf = shelf;
-        if (shelf >= 0 && shelf < shop.shelves.size()
+        if (shelf >= 0 && shelf < shop.shelves.size() && !shop.shelves.get(shelf).flat()
                 && shop.shelves.get(shelf).stand().distanceSquared(shop.counter) > 0.25) {
             walk(c, shop.counter, shop.shelves.get(shelf).stand(), State.SHELF);
             return;
         }
-        c.state = State.COUNTER;
-        c.ticks = 0;
-        atCounter(c);
+        toCounter(shop, c, shop.counter);
     }
 
-    /** Standing at the counter: browsers say something, buyers wait until the card is due. */
-    private void atCounter(Customer c) {
+    /** Joins the queue at the counter: up to 4 customers stand side by side. */
+    private void toCounter(Shop shop, Customer c, Location from) {
+        leaveQueue(c);
+        boolean[] taken = new boolean[COUNTER_SPOTS.length];
+        for (Customer other : shop.customers) {
+            if (other != c && other.queue >= 0) {
+                taken[other.queue] = true;
+            }
+        }
+        int queue = COUNTER_SPOTS.length - 1;
+        for (int i = 0; i < taken.length; i++) {
+            if (!taken[i]) {
+                queue = i;
+                break;
+            }
+        }
+        c.queue = queue;
+        double yaw = Math.toRadians(shop.counter.getYaw());
+        c.spot = shop.counter.clone().add(new Vector(Math.cos(yaw), 0, Math.sin(yaw)).multiply(COUNTER_SPOTS[queue]));
+        if (from.distanceSquared(c.spot) > 0.04) {
+            walk(c, from, c.spot, State.COUNTER);
+        } else {
+            c.villager.teleport(c.spot);
+            c.state = State.COUNTER;
+            c.ticks = 0;
+            atCounter(shop, c);
+        }
+    }
+
+    private static void leaveQueue(Customer c) {
+        c.queue = -1;
+    }
+
+    /** Standing at the counter: wishes wait, browsers say something, buyers wait until the card is due. */
+    private void atCounter(Shop shop, Customer c) {
         var random = ThreadLocalRandom.current();
+        if (c.wish != null && c.card == null) {
+            c.state = State.WISH;
+            c.wishUntil = System.currentTimeMillis() + wishSeconds * 1000L;
+            Player owner = plugin.getServer().getPlayer(shop.owner);
+            if (owner != null) {
+                Msg.info(owner, "A customer wishes: \"" + c.wish.text() + "\" Put a matching card on a display within "
+                        + wishSeconds + "s for +" + Math.round(wishBonus * 100) + "% coins and a better rating.");
+                owner.playSound(owner.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 1f, 1.4f);
+            }
+            return;
+        }
         if (c.card == null) {
             c.wait = c.shelf >= 0 ? 15 : 60 + random.nextInt(60);
             if (c.shelf < 0) {
@@ -948,9 +1156,29 @@ public final class CustomerService implements Listener {
             if (!c.carrying) {
                 hold(c);
                 c.carrying = true;
+                shop.carried.add(c.card);
+                render(shop);
             }
             long due = (c.sellsAt - System.currentTimeMillis()) / 50;
-            c.wait = (int) Math.max(25, Math.min(160, due));
+            c.wait = c.wish != null ? 30 : (int) Math.max(25, Math.min(160, due));
+        }
+    }
+
+    /** A browser leaves: an empty shop costs rating, a full one sometimes earns a little. */
+    private void browsed(Shop shop, Customer c) {
+        int filled = 0;
+        for (Storage.Listing listing : shop.slots) {
+            if (listing != null) {
+                filled++;
+            }
+        }
+        if (filled == 0) {
+            say(c, "Your shelves are empty...", NamedTextColor.GRAY);
+            plugin.shop().rate(shop.owner, -2);
+            shop.rating = Math.max(1, shop.rating - 2);
+        } else if (filled * 2 >= shop.open && ThreadLocalRandom.current().nextDouble() < 0.3) {
+            plugin.shop().rate(shop.owner, 1);
+            shop.rating = Math.min(100, shop.rating + 1);
         }
     }
 
@@ -971,15 +1199,26 @@ public final class CustomerService implements Listener {
         }
     }
 
-    private void leave(Customer c) {
-        c.state = State.LEAVE;
-        c.ticks = 0;
+    /** Back to the end of the path (if standing elsewhere in the queue), then out. */
+    private void leave(Shop shop, Customer c) {
+        leaveQueue(c);
+        if (shop.wisher == c) {
+            shop.wisher = null;
+        }
+        Location here = c.villager.getLocation();
+        if (here.distanceSquared(shop.counter) > 0.04) {
+            walk(c, here, shop.counter, State.LEAVE);
+        } else {
+            c.state = State.LEAVE;
+            c.ticks = 0;
+        }
     }
 
     private void buy(Shop shop, Customer c) {
         c.state = State.BUYING;
         c.ticks = 0;
-        plugin.shop().sellNow(shop.owner, c.card, sale -> {
+        boolean wished = c.wish != null;
+        plugin.shop().sellNow(shop.owner, c.card, wished ? wishBonus : 0, sale -> {
             reserved.remove(c.card);
             if (active.get(shop.owner) != shop || !shop.customers.contains(c) || !c.villager.isValid()) {
                 return;
@@ -992,12 +1231,18 @@ public final class CustomerService implements Listener {
                 say(c, "Oh, it's gone already.", NamedTextColor.GRAY);
                 return;
             }
+            shop.rating = Math.min(100, shop.rating + (wished ? 5 : 1));
             celebrate(shop, c, sale.rarity());
+            if (wished) {
+                say(c, "Exactly what I was looking for!", NamedTextColor.AQUA);
+                c.hop = true;
+                shop.world.spawnParticle(Particle.HEART, c.villager.getLocation().add(0, 2, 0), 5, 0.3, 0.2, 0.3);
+            }
         });
     }
 
     private void celebrate(Shop shop, Customer c, Rarity rarity) {
-        Location head = shop.counter.clone().add(0, 1.6, 0);
+        Location head = c.villager.getLocation().add(0, 1.6, 0);
         World world = shop.world;
         world.spawnParticle(Particle.HAPPY_VILLAGER, head, 10, 0.4, 0.4, 0.4);
         world.playSound(shop.counter, Sound.ENTITY_VILLAGER_YES, 1f, 1f);
@@ -1039,6 +1284,11 @@ public final class CustomerService implements Listener {
     }
 
     private void despawn(Customer c) {
+        for (Shop each : active.values()) {
+            if (each.wisher == c) {
+                each.wisher = null;
+            }
+        }
         if (c.card != null) {
             reserved.remove(c.card);
             Shop shop = null;
@@ -1095,22 +1345,8 @@ public final class CustomerService implements Listener {
             plugin.menus().rack(player, click.shelf(), null, true, 0);
             return;
         }
-        Player owner = plugin.getServer().getPlayer(click.owner());
-        Msg.info(player, (owner == null ? "This" : owner.getName() + "'s") + " card rack:");
-        boolean any = false;
-        for (int i = 0; i < PER_RACK; i++) {
-            int spot = click.shelf() * PER_RACK + i;
-            Storage.Listing listing = spot < shop.slots.length ? shop.slots[spot] : null;
-            CardDefinition def = listing == null ? null : plugin.cards().get(listing.cardId());
-            if (def != null) {
-                any = true;
-                player.sendMessage(Component.text("  " + def.name(), def.rarity().color())
-                        .append(Component.text(" - " + Msg.coins(listing.price()) + " coins", NamedTextColor.GRAY)));
-            }
-        }
-        if (!any) {
-            player.sendMessage(Component.text("  Nothing for sale yet.", NamedTextColor.GRAY));
-        }
+        // visitors may only look around
+        player.sendActionBar(Component.text("You can only look around in other players' shops.", NamedTextColor.GRAY));
     }
 
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)

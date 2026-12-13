@@ -40,6 +40,13 @@ commands:
     description: Your stored cards.
   upgrades:
     description: Shop upgrades and prestige.
+  island:
+    description: Go to your own card shop island.
+    aliases: [is, myshop]
+  visit:
+    description: Look around other players' shops.
+    usage: /visit [player]
+    aliases: [shops]
   claim:
     description: Get cards and packs that are waiting for you (e.g. your inventory was full).
   cardadmin:

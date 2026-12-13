@@ -15,7 +15,13 @@ import java.util.UUID;
  * @param grade       0 = not graded, otherwise the grade it got (see "grading" in config.yml)
  */
 public record CardRecord(UUID uuid, String cardId, String conditionId, UUID owner, String status, long createdAt,
-                         int grade) {
+                         int grade, boolean foil) {
+
+    /** A card without the foil finish. */
+    public CardRecord(UUID uuid, String cardId, String conditionId, UUID owner, String status, long createdAt,
+                      int grade) {
+        this(uuid, cardId, conditionId, owner, status, createdAt, grade, false);
+    }
 
     public static final String ACTIVE = "ACTIVE";
     public static final String SOLD = "SOLD";

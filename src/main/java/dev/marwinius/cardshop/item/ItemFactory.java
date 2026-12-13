@@ -54,6 +54,10 @@ public final class ItemFactory {
     // ---- Cards ----
 
     /** Card value shown on the item: base value x condition (doesn't depend on the buylist rate). */
+    public static long cardValue(CardDefinition def, Condition condition, boolean foil, double foilMultiplier) {
+        return Math.max(1, Math.round(cardValue(def, condition) * (foil ? foilMultiplier : 1)));
+    }
+
     public static long cardValue(CardDefinition def, Condition condition) {
         return Math.max(1, Math.round(def.baseValue() * condition.multiplier()));
     }
@@ -61,7 +65,7 @@ public final class ItemFactory {
     public ItemStack createCard(CardRecord record, CardDefinition def, Condition condition) {
         ItemStack item = new ItemStack(CARD_MATERIAL);
         ItemMeta meta = item.getItemMeta();
-        meta.displayName(Component.text(def.name(), def.rarity().color())
+        meta.displayName(Component.text((record.foil() ? "Foil " : "") + def.name(), def.rarity().color())
                 .decoration(TextDecoration.ITALIC, false)
                 .decoration(TextDecoration.BOLD, def.rarity().glint()));
         List<Component> lore = new ArrayList<>();
@@ -71,7 +75,11 @@ public final class ItemFactory {
                 .append(Msg.plain(def.rarity().displayName(), def.rarity().color())));
         lore.add(Msg.plain("Condition: ", NamedTextColor.GRAY)
                 .append(Msg.plain(condition.name(), condition.color())));
-        long value = plugin.buylist().value(def, condition, record.grade(), plugin.settings());
+        long value = plugin.buylist().value(def, condition, record.grade(), record.foil(), plugin.settings());
+        if (record.foil()) {
+            lore.add(Msg.plain("⭐ Foil - shiny and worth " + Math.round(plugin.settings().foilMultiplier() * 10) / 10.0
+                    + "x", NamedTextColor.AQUA));
+        }
         if (record.grade() > 0) {
             lore.add(Msg.plain("Grade: ", NamedTextColor.GRAY)
                     .append(Msg.plain(record.grade() + "/10", NamedTextColor.AQUA)));
@@ -88,6 +96,9 @@ public final class ItemFactory {
         } else if (def.rarity().glint()) {
             meta.setEnchantmentGlintOverride(true);
         }
+        if (record.foil()) {
+            meta.setEnchantmentGlintOverride(true);
+        }
         PersistentDataContainer pdc = meta.getPersistentDataContainer();
         pdc.set(cardUuidKey, PersistentDataType.STRING, record.uuid().toString());
         pdc.set(cardIdKey, PersistentDataType.STRING, def.id());
@@ -98,11 +109,19 @@ public final class ItemFactory {
 
     /** A card look-alike for admin previews: it has no data, so it is just paper. */
     public ItemStack createCardPreview(CardDefinition def, Condition condition, int grade) {
+        return createCardPreview(def, condition, grade, false);
+    }
+
+    /** A card look-alike for displays (racks, customers). Foil cards shimmer. */
+    public ItemStack createCardPreview(CardDefinition def, Condition condition, int grade, boolean foil) {
         ItemStack item = new ItemStack(CARD_MATERIAL);
         ItemMeta meta = item.getItemMeta();
         meta.displayName(Component.text(def.name() + " " + grade + "/10", def.rarity().color()));
         if (plugin.settings().itemModels()) {
             meta.setItemModel(model("card/" + def.id() + "/" + condition.texture()));
+        }
+        if (foil) {
+            meta.setEnchantmentGlintOverride(true);
         }
         item.setItemMeta(meta);
         return item;
@@ -221,6 +240,18 @@ public final class ItemFactory {
         ItemStack item = new ItemStack(CARD_MATERIAL);
         ItemMeta meta = item.getItemMeta();
         meta.setItemModel(model("shelf/rack"));
+        item.setItemMeta(meta);
+        return item;
+    }
+
+    /** The counter case from the resource pack, where cards lie flat (a slab without it). */
+    public ItemStack counterCase() {
+        if (!plugin.settings().itemModels()) {
+            return new ItemStack(Material.SMOOTH_STONE_SLAB);
+        }
+        ItemStack item = new ItemStack(CARD_MATERIAL);
+        ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(model("shelf/case"));
         item.setItemMeta(meta);
         return item;
     }

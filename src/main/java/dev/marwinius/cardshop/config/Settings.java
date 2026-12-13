@@ -29,6 +29,8 @@ public final class Settings {
     private final Map<String, Condition> conditions;
     private final Map<String, PackDefinition> packs;
     private final Gameplay gameplay;
+    private double foilChance;
+    private double foilMultiplier;
 
     private Settings(long startingCoins, double buylistRate, int ticksBetweenCards, boolean broadcastLegendary,
                      boolean itemModels, float displayYawOffset, int idleTimeoutSeconds,
@@ -145,8 +147,26 @@ public final class Settings {
         boolean itemModels = cfg.getBoolean("resource-pack.item-models", true);
         float yawOffset = (float) cfg.getDouble("opening.display-yaw-offset", 0);
         int idle = Math.max(10, cfg.getInt("opening.idle-timeout-seconds", 60));
-        return new Settings(startingCoins, buylistRate, ticks, broadcast, itemModels, yawOffset, idle,
+        Settings settings = new Settings(startingCoins, buylistRate, ticks, broadcast, itemModels, yawOffset, idle,
                 conditions, packs, Gameplay.load(cfg, cards, moreQuests));
+        settings.foilChance = Math.max(0, Math.min(1, cfg.getDouble("foil.chance", 0.03)));
+        settings.foilMultiplier = Math.max(1, cfg.getDouble("foil.multiplier", 2.0));
+        return settings;
+    }
+
+    /** Chance that a pulled card is a shiny foil version. */
+    public double foilChance() {
+        return foilChance;
+    }
+
+    /** Value multiplier of foil cards. */
+    public double foilMultiplier() {
+        return foilMultiplier;
+    }
+
+    /** Multiplier for a card's value: foil or not. */
+    public double finish(boolean foil) {
+        return foil ? foilMultiplier : 1.0;
     }
 
     public Gameplay gameplay() {
@@ -217,6 +237,7 @@ public final class Settings {
                 }
             }
         }
+        expected *= 1 + foilChance * (foilMultiplier - 1);
         CardDefinition secret = cards.get(gameplay.secretCard());
         if (secret != null && gameplay.secretOneIn() > 0) {
             for (Condition condition : conditions.values()) {

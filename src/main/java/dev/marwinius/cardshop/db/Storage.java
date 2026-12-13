@@ -133,8 +133,8 @@ public final class Storage {
 
     public static void insertCard(Connection c, CardRecord card, String source) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
-                "INSERT INTO cards (uuid, card_id, condition_id, owner, status, source, created_at) "
-                        + "VALUES (?, ?, ?, ?, ?, ?, ?)")) {
+                "INSERT INTO cards (uuid, card_id, condition_id, owner, status, source, created_at, foil) "
+                        + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)")) {
             ps.setString(1, card.uuid().toString());
             ps.setString(2, card.cardId());
             ps.setString(3, card.conditionId());
@@ -142,20 +142,21 @@ public final class Storage {
             ps.setString(5, card.status());
             ps.setString(6, source);
             ps.setLong(7, card.createdAt());
+            ps.setInt(8, card.foil() ? 1 : 0);
             ps.executeUpdate();
         }
     }
 
     public static CardRecord getCard(Connection c, UUID card) throws SQLException {
         try (PreparedStatement ps = c.prepareStatement(
-                "SELECT card_id, condition_id, owner, status, created_at, grade FROM cards WHERE uuid = ?")) {
+                "SELECT card_id, condition_id, owner, status, created_at, grade, foil FROM cards WHERE uuid = ?")) {
             ps.setString(1, card.toString());
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) {
                     return null;
                 }
                 return new CardRecord(card, rs.getString(1), rs.getString(2), UUID.fromString(rs.getString(3)),
-                        rs.getString(4), rs.getLong(5), rs.getInt(6));
+                        rs.getString(4), rs.getLong(5), rs.getInt(6), rs.getInt(7) == 1);
             }
         }
     }
@@ -203,7 +204,7 @@ public final class Storage {
     public static List<CardRecord> undeliveredCards(Connection c, UUID owner, int limit) throws SQLException {
         List<CardRecord> result = new ArrayList<>();
         try (PreparedStatement ps = c.prepareStatement(
-                "SELECT uuid, card_id, condition_id, created_at, grade FROM cards "
+                "SELECT uuid, card_id, condition_id, created_at, grade, foil FROM cards "
                         + "WHERE owner = ? AND status = ? AND delivered = 0 ORDER BY created_at LIMIT ?")) {
             ps.setString(1, owner.toString());
             ps.setString(2, CardRecord.ACTIVE);
@@ -211,7 +212,7 @@ public final class Storage {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     result.add(new CardRecord(UUID.fromString(rs.getString(1)), rs.getString(2), rs.getString(3),
-                            owner, CardRecord.ACTIVE, rs.getLong(4), rs.getInt(5)));
+                            owner, CardRecord.ACTIVE, rs.getLong(4), rs.getInt(5), rs.getInt(6) == 1));
                 }
             }
         }
@@ -274,7 +275,7 @@ public final class Storage {
 
     /** A card on a shelf: who listed it, what it will pay and when a customer takes it. */
     public record Listing(UUID card, String cardId, String conditionId, int grade, UUID owner, long price,
-                          long sellsAt, int shelf) {
+                          long sellsAt, int shelf, boolean foil) {
     }
 
     /** Puts an active card, or a card from the owner's storage, on a shelf. Returns false if it can't (copy). */
@@ -308,13 +309,13 @@ public final class Storage {
     public static List<Listing> listings(Connection c, UUID owner) throws SQLException {
         List<Listing> result = new ArrayList<>();
         try (PreparedStatement ps = c.prepareStatement(
-                "SELECT l.card_uuid, k.card_id, k.condition_id, k.grade, l.price, l.sells_at, l.shelf FROM listings l "
+                "SELECT l.card_uuid, k.card_id, k.condition_id, k.grade, l.price, l.sells_at, l.shelf, k.foil FROM listings l "
                         + "JOIN cards k ON k.uuid = l.card_uuid WHERE l.owner = ? ORDER BY l.sells_at")) {
             ps.setString(1, owner.toString());
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     result.add(new Listing(UUID.fromString(rs.getString(1)), rs.getString(2), rs.getString(3),
-                            rs.getInt(4), owner, rs.getLong(5), rs.getLong(6), rs.getInt(7)));
+                            rs.getInt(4), owner, rs.getLong(5), rs.getLong(6), rs.getInt(7), rs.getInt(8) == 1));
                 }
             }
         }
@@ -489,14 +490,14 @@ public final class Storage {
     public static List<CardRecord> storedCards(Connection c, UUID owner) throws SQLException {
         List<CardRecord> result = new ArrayList<>();
         try (PreparedStatement ps = c.prepareStatement(
-                "SELECT uuid, card_id, condition_id, created_at, grade FROM cards "
+                "SELECT uuid, card_id, condition_id, created_at, grade, foil FROM cards "
                         + "WHERE owner = ? AND status = ? ORDER BY created_at DESC")) {
             ps.setString(1, owner.toString());
             ps.setString(2, CardRecord.STORED);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     result.add(new CardRecord(UUID.fromString(rs.getString(1)), rs.getString(2), rs.getString(3),
-                            owner, CardRecord.STORED, rs.getLong(4), rs.getInt(5)));
+                            owner, CardRecord.STORED, rs.getLong(4), rs.getInt(5), rs.getInt(6) == 1));
                 }
             }
         }
@@ -575,6 +576,83 @@ public final class Storage {
                 ps.addBatch();
             }
             ps.executeBatch();
+        }
+    }
+
+    // ---- Islands ----
+
+    /** A player's island: its place in the grid, its level and whether it has been built. */
+    public record IslandRow(UUID player, String name, int index, int level, boolean built, int rating) {
+    }
+
+    private static final String ISLAND_SELECT = "SELECT i.player, p.name, i.idx, i.level, i.built, "
+            + "COALESCE(NULLIF(s.value, 0), 50) FROM islands i LEFT JOIN players p ON p.uuid = i.player "
+            + "LEFT JOIN player_stats s ON s.player = i.player AND s.name = 'rating' ";
+
+    private static IslandRow islandRow(ResultSet rs) throws SQLException {
+        return new IslandRow(UUID.fromString(rs.getString(1)), rs.getString(2), rs.getInt(3), rs.getInt(4),
+                rs.getInt(5) == 1, rs.getInt(6));
+    }
+
+    public static IslandRow island(Connection c, UUID player) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(ISLAND_SELECT + "WHERE i.player = ?")) {
+            ps.setString(1, player.toString());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? islandRow(rs) : null;
+            }
+        }
+    }
+
+    public static IslandRow islandByName(Connection c, String name) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(ISLAND_SELECT + "WHERE p.name = ? COLLATE NOCASE")) {
+            ps.setString(1, name);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? islandRow(rs) : null;
+            }
+        }
+    }
+
+    /** Built islands, best rated first. */
+    public static List<IslandRow> islands(Connection c, int limit) throws SQLException {
+        List<IslandRow> result = new ArrayList<>();
+        try (PreparedStatement ps = c.prepareStatement(ISLAND_SELECT
+                + "WHERE i.built = 1 ORDER BY COALESCE(NULLIF(s.value, 0), 50) DESC, i.level DESC LIMIT ?")) {
+            ps.setInt(1, limit);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    result.add(islandRow(rs));
+                }
+            }
+        }
+        return result;
+    }
+
+    /** Gives the player the next free place in the grid. */
+    public static void newIsland(Connection c, UUID player) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement(
+                "INSERT INTO islands (player, idx, level, built) "
+                        + "VALUES (?, (SELECT COALESCE(MAX(idx) + 1, 0) FROM islands), 1, 0)")) {
+            ps.setString(1, player.toString());
+            ps.executeUpdate();
+        }
+    }
+
+    public static void setIsland(Connection c, UUID player, int level, boolean built) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("UPDATE islands SET level = ?, built = ? WHERE player = ?")) {
+            ps.setInt(1, level);
+            ps.setInt(2, built ? 1 : 0);
+            ps.setString(3, player.toString());
+            ps.executeUpdate();
+        }
+    }
+
+    /** 1 if the player has no island. */
+    public static int islandLevel(Connection c, UUID player) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("SELECT level FROM islands WHERE player = ?")) {
+            ps.setString(1, player.toString());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 1;
+            }
         }
     }
 

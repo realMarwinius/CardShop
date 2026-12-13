@@ -48,8 +48,9 @@ public final class RackMenu extends Menu {
     private final int page;
     private final List<CardRecord> cards = new ArrayList<>();
 
-    public RackMenu(CardShopPlugin plugin, Data data, int rack, String tierId, boolean fromWorld, int wantedPage) {
-        super(plugin, "Card Rack " + (rack + 1));
+    public RackMenu(CardShopPlugin plugin, Data data, int rack, String name, String tierId, boolean fromWorld,
+                    int wantedPage) {
+        super(plugin, name);
         this.data = data;
         this.rack = rack;
         this.fromWorld = fromWorld;
@@ -70,11 +71,12 @@ public final class RackMenu extends Menu {
             Storage.Listing listing = data.slots()[spot];
             if (listing != null) {
                 CardDefinition def = plugin.cards().get(listing.cardId());
-                long minutes = Math.max(1, (listing.sellsAt() - System.currentTimeMillis()) / 60_000);
+
                 set(SPOTS[i], def == null ? icon(Material.PAPER, listing.cardId(), NamedTextColor.WHITE, List.of())
                         : plugin.items().displayCard(def, List.of(
                         Msg.plain("Price: " + Msg.coins(listing.price()) + " coins", NamedTextColor.YELLOW),
-                        Msg.plain("Customer in about " + minutes + " min", NamedTextColor.GRAY),
+                        Msg.plain("Customer in " + Msg.soon(listing.sellsAt() - System.currentTimeMillis()),
+                                NamedTextColor.GRAY),
                         Component.empty(),
                         Msg.plain("CLICK to take it back", NamedTextColor.YELLOW))));
             } else if (spot < data.open()) {
@@ -83,16 +85,16 @@ public final class RackMenu extends Menu {
                         lore(List.of("Click a card below, or one", "in your inventory, to put it here."), null, null)));
             } else {
                 set(SPOTS[i], icon(Material.BARRIER, "Locked spot", NamedTextColor.RED,
-                        lore(null, List.of("Level up or buy Extra Shelf", "in /upgrades"), null)));
+                        lore(null, List.of("Level up, buy Extra Shelf", "or expand your island"), null)));
             }
         }
-        set(INFO_SLOT, icon(Material.OAK_SIGN, "Card Rack " + (rack + 1), NamedTextColor.GOLD, lore(null, List.of(
+        set(INFO_SLOT, icon(Material.OAK_SIGN, "Spots", NamedTextColor.GOLD, lore(null, List.of(
                 "Free spots: " + free, "Cards in storage: " + cards.size()), null)));
 
         List<String> prices = new ArrayList<>();
         for (Gameplay.Tier t : game.tiers().values()) {
-            prices.add((t == tier ? "> " : "  ") + t.name() + ": " + Math.round(t.value() * 100) + "% value, ~"
-                    + Math.max(1, t.seconds() / 60) + " min");
+            prices.add((t == tier ? "> " : "  ") + t.name() + ": " + Math.round(t.value() * 100) + "% value, cheap cards ~"
+                    + Math.round(plugin.shop().saleSeconds(t, 20)) + "s");
         }
         set(TIER_SLOT, icon(Material.NAME_TAG, "Price: " + tier.name(), NamedTextColor.YELLOW,
                 lore(List.of("Higher price = customers", "take longer."), prices, "change price")));
@@ -126,7 +128,7 @@ public final class RackMenu extends Menu {
     private long value(CardRecord record) {
         CardDefinition def = plugin.cards().get(record.cardId());
         Condition condition = plugin.settings().condition(record.conditionId());
-        return plugin.buylist().value(def, condition, record.grade(), plugin.settings());
+        return plugin.buylist().value(def, condition, record.grade(), record.foil(), plugin.settings());
     }
 
     private ItemStack card(CardRecord record) {
