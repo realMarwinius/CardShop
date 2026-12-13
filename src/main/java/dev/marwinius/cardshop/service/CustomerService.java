@@ -28,7 +28,6 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
-import dev.marwinius.cardshop.gui.ListingMenu;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitTask;
@@ -71,7 +70,9 @@ public final class CustomerService implements Listener {
             "I'll come back later.", "Got any Legendaries?", "My kid would love these.");
     private static final int MAX_PATH_POINTS = 8;
     private static final int MAX_AGE_TICKS = 20 * 120;
-    private static final int MAX_DISPLAYED = 9;
+    /** Card racks per shop, and cards per rack. */
+    private static final int MAX_RACKS = 3;
+    private static final int PER_RACK = ShopService.PER_RACK;
 
     /** A saved point: where it is and which way it faces. */
     public record Spot(String world, double x, double y, double z, float yaw) {
@@ -94,7 +95,7 @@ public final class CustomerService implements Listener {
         Spot counter;
         Spot display;
         final List<Spot> path = new ArrayList<>();
-        /** Where each shelf's card is, and (optional) where a customer stands to look at it. */
+        /** Where each card rack is (its middle), and (optional) where a customer stands to look at it. */
         final List<Spot> shelves = new ArrayList<>();
         final List<Spot> stands = new ArrayList<>();
 
@@ -124,7 +125,7 @@ public final class CustomerService implements Listener {
 
     private enum State { ENTER, WALK, SHELF, COUNTER, BUYING, DONE, LEAVE }
 
-    /** One shelf in the world: where the card is and where a customer stands to look at it. */
+    /** One card rack in the world: its middle (facing the way its front faces) and where customers stand. */
     private record Shelf(Location card, Location stand) {
     }
 
@@ -171,7 +172,7 @@ public final class CustomerService implements Listener {
         final List<Shelf> shelves = new ArrayList<>();
         final List<Entity> shown = new ArrayList<>();
         /** The last known shelves (from the database) and how many are open. */
-        Storage.Listing[] slots = new Storage.Listing[9];
+        Storage.Listing[] slots = new Storage.Listing[ShopService.MAX_SHELVES];
         int open;
         /** Cards a customer has picked up and is carrying to the counter. */
         final Set<UUID> carried = new java.util.HashSet<>();
@@ -200,22 +201,19 @@ public final class CustomerService implements Listener {
             length = at[at.length - 1];
             counter = points.getLast();
             if (!place.shelves.isEmpty()) {
-                for (int i = 0; i < place.shelves.size() && i < MAX_DISPLAYED; i++) {
+                for (int i = 0; i < place.shelves.size() && i < MAX_RACKS; i++) {
                     Location stand = i < place.stands.size() ? place.stands.get(i).at(world) : counter;
                     shelves.add(new Shelf(place.shelves.get(i).at(world), stand));
                 }
             } else if (place.display != null) {
-                // a row of 9 at the display spot: 5 below, 4 above
+                // three racks side by side at the display spot
                 Location base = place.display.at(world);
                 double yaw = Math.toRadians(place.display.yaw());
                 Vector right = new Vector(Math.cos(yaw), 0, Math.sin(yaw));
-                for (int i = 0; i < MAX_DISPLAYED; i++) {
-                    int row = i / 5;
-                    int inRow = row == 0 ? 5 : MAX_DISPLAYED - 5;
-                    double offset = (i % 5 - (inRow - 1) / 2.0) * 0.55;
-                    Location card = base.clone().add(right.clone().multiply(offset)).add(0, row * 0.7, 0);
-                    card.setYaw(place.display.yaw());
-                    shelves.add(new Shelf(card, counter));
+                for (int i = 0; i < MAX_RACKS; i++) {
+                    Location rack = base.clone().add(right.clone().multiply((i - 1) * 1.15));
+                    rack.setYaw(place.display.yaw());
+                    shelves.add(new Shelf(rack, counter));
                 }
             }
         }
@@ -396,8 +394,8 @@ public final class CustomerService implements Listener {
         }
         lines.add("Door: " + (place != null && place.door != null ? "set" : "not set"));
         lines.add("Counter: " + (place != null && place.counter != null ? "set" : "not set"));
-        lines.add("Shelves in the world: " + (place == null ? 0 : !place.shelves.isEmpty() ? place.shelves.size()
-                : place.display != null ? MAX_DISPLAYED : 0));
+        lines.add("Card racks: " + (place == null ? 0 : !place.shelves.isEmpty()
+                ? Math.min(MAX_RACKS, place.shelves.size()) : place.display != null ? MAX_RACKS : 0));
         lines.add("Path points: " + (place == null ? 0 : place.path.size()));
         String problem = problem(place);
         lines.add(problem == null ? "Open! Customers come while someone is near." : problem);
@@ -441,7 +439,7 @@ public final class CustomerService implements Listener {
         if (kind.equals("display") || kind.equals("shelf")) {
             spot = displaySpot(player);
             if (spot == null) {
-                Msg.error(player, "Look at a block (a wall or the top of your counter) within 6 blocks.");
+                Msg.error(player, "Look at the top of a block within 6 blocks: the rack goes on top of it.");
                 return;
             }
         }
@@ -455,8 +453,8 @@ public final class CustomerService implements Listener {
             case "counter" -> place.counter = spot;
             case "display" -> place.display = spot;
             case "shelf" -> {
-                if (place.shelves.size() >= MAX_DISPLAYED) {
-                    Msg.error(player, "You already have " + MAX_DISPLAYED + " shelves.");
+                if (place.shelves.size() >= MAX_RACKS) {
+                    Msg.error(player, "You already have " + MAX_RACKS + " card racks.");
                     return;
                 }
                 place.shelves.add(spot);
@@ -474,8 +472,8 @@ public final class CustomerService implements Listener {
         Msg.ok(player, switch (kind) {
             case "door" -> "Door set: customers appear and disappear here.";
             case "counter" -> "Counter set: customers stand here, facing the way you face.";
-            case "display" -> "Card display set: your 9 shelves show here in a row.";
-            case "shelf" -> "Shelf " + place.shelves.size() + " placed. Right-click it to put a card on it.";
+            case "display" -> "Display set: your 3 card racks stand here side by side.";
+            case "shelf" -> "Card rack " + place.shelves.size() + " placed. Right-click it to fill it.";
             default -> "Path point " + place.path.size() + " added.";
         });
         String problem = problem(place);
@@ -485,21 +483,12 @@ public final class CustomerService implements Listener {
     /** The cards stand on top of the looked-at block, or hang flat on the looked-at wall. */
     private Spot displaySpot(Player player) {
         RayTraceResult hit = player.rayTraceBlocks(6);
-        if (hit == null || hit.getHitBlock() == null || hit.getHitBlockFace() == null
-                || hit.getHitBlockFace() == BlockFace.DOWN) {
+        if (hit == null || hit.getHitBlock() == null || hit.getHitBlockFace() != BlockFace.UP) {
             return null;
         }
-        Location loc;
-        float yaw;
-        if (hit.getHitBlockFace() == BlockFace.UP) {
-            loc = hit.getHitBlock().getLocation().add(0.5, 1.3, 0.5);
-            yaw = player.getYaw() + 180f;
-        } else {
-            Vector normal = hit.getHitBlockFace().getDirection();
-            loc = hit.getHitPosition().toLocation(player.getWorld()).add(normal.clone().multiply(0.04));
-            loc.setDirection(normal);
-            yaw = loc.getYaw();
-        }
+        // the middle of the rack model, which then stands on the block, facing you
+        Location loc = hit.getHitBlock().getLocation().add(0.5, 1.5, 0.5);
+        float yaw = player.getYaw() + 180f;
         return new Spot(player.getWorld().getName(), loc.getX(), loc.getY(), loc.getZ(), yaw);
     }
 
@@ -534,7 +523,7 @@ public final class CustomerService implements Listener {
             save(player.getUniqueId(), place);
             sleep(player.getUniqueId());
         }
-        Msg.ok(player, "Shelves removed. With a display set, the cards show there in a row.");
+        Msg.ok(player, "Card racks removed. With a display set, 3 racks stand there instead.");
     }
 
     public void clearPath(Player player) {
@@ -670,48 +659,81 @@ public final class CustomerService implements Listener {
 
     // ---- Shelves in the world ----
 
-    /** Shows every shelf: its card and price, an empty card stand, or "locked". Only rebuilt when something changed. */
+    /** Shows every rack with its cards (face-down cards mark the free spots). Only rebuilt when something changed. */
     private void render(Shop shop) {
         StringBuilder key = new StringBuilder().append(shop.open);
         for (Storage.Listing listing : shop.slots) {
             key.append(',').append(listing == null ? "-" : listing.card() + (shop.carried.contains(listing.card())
-                    ? "c" : "") + listing.price());
+                    ? "c" : ""));
         }
         if (key.toString().equals(shop.rendered)) {
             return;
         }
         hideCards(shop);
         shop.rendered = key.toString();
-        for (int i = 0; i < shop.shelves.size(); i++) {
-            Location at = shop.shelves.get(i).card().clone();
-            at.setYaw(at.getYaw() + plugin.settings().displayYawOffset());
-            at.setPitch(0);
-            Storage.Listing listing = shop.slots[i];
-            if (listing != null && shop.carried.contains(listing.card())) {
-                continue; // a customer is carrying it to the counter
-            }
-            if (listing != null) {
-                CardDefinition def = plugin.cards().get(listing.cardId());
-                Condition condition = plugin.settings().condition(listing.conditionId());
-                if (def != null && condition != null) {
-                    showItem(shop, at, plugin.items().createCardPreview(def, condition, listing.grade()));
-                }
-                showText(shop, at, Component.text(Msg.coins(listing.price()) + " coins", NamedTextColor.GOLD));
-            } else if (i < shop.open) {
-                showItem(shop, at, plugin.items().cardBack(null));
-                showText(shop, at, Component.text("Empty shelf\nRight-click", NamedTextColor.GRAY));
-            } else {
-                showText(shop, at, Component.text("Locked", NamedTextColor.DARK_GRAY));
-            }
-            Interaction hitbox = shop.world.spawn(at.clone().add(0, -0.3, 0), Interaction.class, d -> {
+        float yawOffset = plugin.settings().displayYawOffset();
+        for (int r = 0; r < shop.shelves.size(); r++) {
+            Location anchor = shop.shelves.get(r).card().clone();
+            anchor.setYaw(anchor.getYaw() + yawOffset);
+            anchor.setPitch(0);
+            shop.shown.add(shop.world.spawn(anchor, ItemDisplay.class, d -> {
                 setup(d);
-                d.setInteractionWidth(0.55f);
-                d.setInteractionHeight(0.65f);
+                d.setItemStack(plugin.items().rack());
+                d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
+                d.setTransformation(scaled(plugin.settings().itemModels() ? 1f : 0.8f));
+            }));
+            int cards = 0;
+            int free = 0;
+            for (int i = 0; i < PER_RACK; i++) {
+                int spot = r * PER_RACK + i;
+                Storage.Listing listing = spot < shop.slots.length ? shop.slots[spot] : null;
+                Location at = cardSpot(anchor, i);
+                if (listing != null) {
+                    cards++;
+                    if (shop.carried.contains(listing.card())) {
+                        continue; // a customer is carrying it to the counter
+                    }
+                    CardDefinition def = plugin.cards().get(listing.cardId());
+                    Condition condition = plugin.settings().condition(listing.conditionId());
+                    if (def != null && condition != null) {
+                        showItem(shop, at, plugin.items().createCardPreview(def, condition, listing.grade()));
+                    }
+                } else if (spot < shop.open) {
+                    free++;
+                    showItem(shop, at, plugin.items().cardBack(null));
+                }
+            }
+            String status = cards + " for sale" + (free > 0 ? ", " + free + " free" : "")
+                    + (cards + free < PER_RACK ? ", " + (PER_RACK - cards - free) + " locked" : "");
+            showText(shop, anchor.clone().add(0, 1.0, 0), Component.text("Card Rack " + (r + 1), NamedTextColor.GOLD)
+                    .append(Component.newline())
+                    .append(Component.text(status, NamedTextColor.GRAY)));
+            Interaction hitbox = shop.world.spawn(anchor.clone().add(0, -0.5, 0), Interaction.class, d -> {
+                setup(d);
+                d.setInteractionWidth(1.05f);
+                d.setInteractionHeight(1.65f);
                 d.setResponsive(true);
             });
             shop.shown.add(hitbox);
-            clicks.put(hitbox.getUniqueId(), new ShelfClick(shop.owner, i));
+            clicks.put(hitbox.getUniqueId(), new ShelfClick(shop.owner, r));
         }
+    }
+
+    /**
+     * Where card i sits on a rack: 0 and 1 on the low step in front, 2 and 3 on the high step behind.
+     * Matches the rack model in tools/rack_model.py (1 block = 16 model pixels, middle at 8,8,8).
+     */
+    private static Location cardSpot(Location anchor, int i) {
+        double yaw = Math.toRadians(anchor.getYaw());
+        Vector front = new Vector(-Math.sin(yaw), 0, Math.cos(yaw));
+        Vector right = new Vector(Math.cos(yaw), 0, Math.sin(yaw));
+        boolean high = i >= 2;
+        Location at = anchor.clone()
+                .add(right.multiply(i % 2 == 0 ? -0.25 : 0.25))
+                .add(front.multiply(high ? -2.5 / 16 : 4.0 / 16))
+                .add(0, high ? 6.9 / 16 : 0, 0);
+        at.setYaw(anchor.getYaw());
+        return at;
     }
 
     private void showItem(Shop shop, Location at, ItemStack item) {
@@ -719,12 +741,12 @@ public final class CustomerService implements Listener {
             setup(d);
             d.setItemStack(item);
             d.setItemDisplayTransform(ItemDisplay.ItemDisplayTransform.FIXED);
-            d.setTransformation(scaled(0.5f));
+            d.setTransformation(scaled(0.45f));
         }));
     }
 
     private void showText(Shop shop, Location at, Component text) {
-        shop.shown.add(shop.world.spawn(at.clone().add(0, 0.42, 0), TextDisplay.class, d -> {
+        shop.shown.add(shop.world.spawn(at, TextDisplay.class, d -> {
             setup(d);
             d.text(text);
             d.setBillboard(Display.Billboard.CENTER);
@@ -892,11 +914,13 @@ public final class CustomerService implements Listener {
     private void arrived(Shop shop, Customer c) {
         c.villager.teleport(shop.counter);
         var random = ThreadLocalRandom.current();
-        int shelf = -1;
+        int shelf = -1; // which rack
         if (c.card != null) {
-            shelf = shop.slotOf(c.card);
+            int spot = shop.slotOf(c.card);
+            shelf = spot < 0 ? -1 : spot / PER_RACK;
         } else if (shop.open > 0 && !shop.shelves.isEmpty() && random.nextDouble() < 0.75) {
-            shelf = random.nextInt(Math.min(shop.open, shop.shelves.size()));
+            int racksInUse = Math.min(shop.shelves.size(), (shop.open + PER_RACK - 1) / PER_RACK);
+            shelf = random.nextInt(racksInUse);
         }
         c.shelf = shelf;
         if (shelf >= 0 && shelf < shop.shelves.size()
@@ -1064,24 +1088,25 @@ public final class CustomerService implements Listener {
         if (shop == null) {
             return;
         }
-        Storage.Listing listing = shop.slots[click.shelf()];
-        if (!player.getUniqueId().equals(click.owner())) {
-            Player owner = plugin.getServer().getPlayer(click.owner());
-            String name = owner == null ? "this shop" : owner.getName() + "'s shop";
-            CardDefinition def = listing == null ? null : plugin.cards().get(listing.cardId());
-            Msg.info(player, def == null ? "An empty shelf in " + name + "."
-                    : def.name() + " (" + def.rarity().displayName() + ") for " + Msg.coins(listing.price())
-                    + " coins in " + name + ".");
+        if (player.getUniqueId().equals(click.owner())) {
+            plugin.menus().rack(player, click.shelf(), null, true, 0);
             return;
         }
-        if (listing != null && shop.carried.contains(listing.card())) {
-            Msg.info(player, "A customer is buying that card right now.");
-        } else if (listing != null) {
-            player.openInventory(new ListingMenu(plugin, listing, click.shelf()).getInventory());
-        } else if (click.shelf() >= shop.open) {
-            Msg.error(player, "This shelf is locked. Level up or buy Extra Shelf in /upgrades.");
-        } else {
-            plugin.menus().shelf(player, click.shelf(), null, true);
+        Player owner = plugin.getServer().getPlayer(click.owner());
+        Msg.info(player, (owner == null ? "This" : owner.getName() + "'s") + " card rack:");
+        boolean any = false;
+        for (int i = 0; i < PER_RACK; i++) {
+            int spot = click.shelf() * PER_RACK + i;
+            Storage.Listing listing = spot < shop.slots.length ? shop.slots[spot] : null;
+            CardDefinition def = listing == null ? null : plugin.cards().get(listing.cardId());
+            if (def != null) {
+                any = true;
+                player.sendMessage(Component.text("  " + def.name(), def.rarity().color())
+                        .append(Component.text(" - " + Msg.coins(listing.price()) + " coins", NamedTextColor.GRAY)));
+            }
+        }
+        if (!any) {
+            player.sendMessage(Component.text("  Nothing for sale yet.", NamedTextColor.GRAY));
         }
     }
 

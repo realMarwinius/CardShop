@@ -84,7 +84,8 @@ out more than it costs.
 
 ## Shop in the world (`/shop help`)
 
-Players mark a counter, a door, optional path corners and a card display. Villager customers walk in, look at the
+Players mark a counter, a door, optional path corners and up to 3 card racks (4 cards each, a 3D model from the
+resource pack). Right-click a rack to fill it from storage or the inventory, or "Fill the rack" with your cheapest cards. Villager customers walk in, look at the
 cards, buy the card that is due, hold it and walk out. Rare and better pulls get a bigger reaction.
 
 Performance: a shop is only active while a player is within `shop-world.view-distance` of its counter. Customers

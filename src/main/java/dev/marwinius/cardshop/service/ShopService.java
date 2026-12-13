@@ -34,6 +34,10 @@ import java.util.logging.Level;
  */
 public final class ShopService {
 
+    /** 3 racks with 4 cards each. */
+    public static final int MAX_SHELVES = 12;
+    public static final int PER_RACK = 4;
+
     private final CardShopPlugin plugin;
 
     public ShopService(CardShopPlugin plugin) {
@@ -51,56 +55,9 @@ public final class ShopService {
 
     /** Puts an inventory card (already removed) or a stored card (item = null) on a given shelf (-1 = any). */
     public void list(UUID playerId, UUID cardId, Gameplay.Tier tier, int shelf, ItemStack item, Runnable then) {
-        Settings settings = plugin.settings();
-        CardRegistry cards = plugin.cards();
-        Gameplay game = settings.gameplay();
-        var boxes = plugin.boxes();
-        // 50% to 150% of the average wait, so sales don't feel like a timer
-        long wait = (long) (tier.seconds() * 1000L * (0.5 + ThreadLocalRandom.current().nextDouble()));
-        plugin.database().transaction(c -> {
-            CardRecord record = cardId == null ? null : Storage.getCard(c, cardId);
-            boolean usable = record != null && (record.isActive()
-                    || (CardRecord.STORED.equals(record.status()) && record.owner().equals(playerId)));
-            if (!usable) {
-                return "That card is a copy or already gone.";
-            }
-            CardDefinition def = cards.get(record.cardId());
-            Condition condition = settings.condition(record.conditionId());
-            if (def == null || condition == null) {
-                return "UNKNOWN";
-            }
-            int open = openShelves(c, playerId, game);
-            List<Storage.Listing> listings = Storage.listings(c, playerId);
-            Storage.Listing[] slots = slots(listings);
-            int slot = shelf;
-            if (slot >= open) {
-                return "LOCKED";
-            }
-            if (slot >= 0 && slots[slot] != null) {
-                return "TAKEN";
-            }
-            if (slot < 0) {
-                for (int i = 0; i < open && slot < 0; i++) {
-                    if (slots[i] == null) {
-                        slot = i;
-                    }
-                }
-            }
-            if (slot < 0 || listings.size() >= open) {
-                return "FULL";
-            }
-            double bonus = 1 + boxes.amount(Boxes.PRICE, (int) Storage.getStat(c, playerId, "up_" + Boxes.PRICE));
-            double faster = 1 - Math.min(0.8,
-                    boxes.amount(Boxes.SPEED, (int) Storage.getStat(c, playerId, "up_" + Boxes.SPEED)));
-            long value = plugin.buylist().value(def, condition, record.grade(), settings);
-            long price = Math.max(1, Math.round(value * tier.value() * bonus));
-            if (!Storage.listCard(c, cardId, playerId, price, System.currentTimeMillis() + (long) (wait * faster),
-                    slot)) {
-                return "That card is a copy or already gone.";
-            }
-            Storage.audit(c, playerId, "SHOP_LIST", cardId + " " + tier.id() + " for " + price + " shelf " + slot);
-            return "";
-        }).whenComplete((problem, error) -> plugin.sync(() -> {
+        long wait = randomWait(tier);
+        plugin.database().transaction(c -> listOne(c, playerId, cardId, tier, shelf, wait))
+                .whenComplete((problem, error) -> plugin.sync(() -> {
             Player online = plugin.getServer().getPlayer(playerId);
             boolean giveBack = error != null || List.of("FULL", "UNKNOWN", "LOCKED", "TAKEN").contains(problem);
             if (error != null) {
@@ -115,40 +72,129 @@ public final class ShopService {
             if (error != null) {
                 Msg.error(online, "Something went wrong. Your card was given back.");
             } else if (!problem.isEmpty()) {
-                Msg.error(online, switch (problem) {
-                    case "FULL" -> "All your shelves are full. Level up or buy Extra Shelf in /upgrades.";
-                    case "LOCKED" -> "That shelf is locked. Level up or buy Extra Shelf in /upgrades.";
-                    case "TAKEN" -> "That shelf already has a card.";
-                    case "UNKNOWN" -> "That card no longer exists in the config.";
-                    default -> problem;
-                });
+                Msg.error(online, problemText(problem));
             } else {
                 online.playSound(online.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 1f, 1.3f);
-                Msg.ok(online, "Card is on the shelf. A customer will buy it soon.");
             }
             then.run();
         }));
     }
 
+    /** Puts several stored cards on shelves at once (cards.get(i) on shelves.get(i)). */
+    public void listMany(Player player, List<UUID> cards, List<Integer> shelves, Gameplay.Tier tier, Runnable then) {
+        UUID playerId = player.getUniqueId();
+        List<Long> waits = new ArrayList<>();
+        for (int i = 0; i < cards.size(); i++) {
+            waits.add(randomWait(tier));
+        }
+        plugin.database().transaction(c -> {
+            int done = 0;
+            for (int i = 0; i < cards.size() && i < shelves.size(); i++) {
+                if (listOne(c, playerId, cards.get(i), tier, shelves.get(i), waits.get(i)).isEmpty()) {
+                    done++;
+                }
+            }
+            return done;
+        }).whenComplete((done, error) -> plugin.sync(() -> {
+            Player online = plugin.getServer().getPlayer(playerId);
+            if (error != null) {
+                plugin.getLogger().log(Level.SEVERE, "Listing cards failed for " + playerId, error);
+            }
+            if (online != null) {
+                if (error != null) {
+                    Msg.error(online, "Something went wrong. Nothing was changed.");
+                } else {
+                    Msg.ok(online, "Put " + done + " card" + (done == 1 ? "" : "s") + " on the rack.");
+                    online.playSound(online.getLocation(), Sound.ITEM_BOOK_PAGE_TURN, 1f, 1.3f);
+                }
+            }
+            then.run();
+        }));
+    }
+
+    private static long randomWait(Gameplay.Tier tier) {
+        // 50% to 150% of the average wait, so sales don't feel like a timer
+        return (long) (tier.seconds() * 1000L * (0.5 + ThreadLocalRandom.current().nextDouble()));
+    }
+
+    private static String problemText(String problem) {
+        return switch (problem) {
+            case "FULL" -> "All your shelves are full. Level up or buy Extra Shelf in /upgrades.";
+            case "LOCKED" -> "That spot is locked. Level up or buy Extra Shelf in /upgrades.";
+            case "TAKEN" -> "That spot already has a card.";
+            case "UNKNOWN" -> "That card no longer exists in the config.";
+            default -> problem;
+        };
+    }
+
+    /** Lists one card inside a transaction. Returns "" if it worked, otherwise what went wrong. */
+    private String listOne(Connection c, UUID playerId, UUID cardId, Gameplay.Tier tier, int shelf, long wait)
+            throws SQLException {
+        Settings settings = plugin.settings();
+        CardRegistry cards = plugin.cards();
+        Gameplay game = settings.gameplay();
+        var boxes = plugin.boxes();
+        CardRecord record = cardId == null ? null : Storage.getCard(c, cardId);
+        boolean usable = record != null && (record.isActive()
+                || (CardRecord.STORED.equals(record.status()) && record.owner().equals(playerId)));
+        if (!usable) {
+            return "That card is a copy or already gone.";
+        }
+        CardDefinition def = cards.get(record.cardId());
+        Condition condition = settings.condition(record.conditionId());
+        if (def == null || condition == null) {
+            return "UNKNOWN";
+        }
+        int open = openShelves(c, playerId, game);
+        List<Storage.Listing> listings = Storage.listings(c, playerId);
+        Storage.Listing[] slots = slots(listings);
+        int slot = shelf;
+        if (slot >= open) {
+            return "LOCKED";
+        }
+        if (slot >= 0 && slots[slot] != null) {
+            return "TAKEN";
+        }
+        for (int i = 0; i < open && slot < 0; i++) {
+            if (slots[i] == null) {
+                slot = i;
+            }
+        }
+        if (slot < 0 || listings.size() >= open) {
+            return "FULL";
+        }
+        double bonus = 1 + boxes.amount(Boxes.PRICE, (int) Storage.getStat(c, playerId, "up_" + Boxes.PRICE));
+        double faster = 1 - Math.min(0.8,
+                boxes.amount(Boxes.SPEED, (int) Storage.getStat(c, playerId, "up_" + Boxes.SPEED)));
+        long value = plugin.buylist().value(def, condition, record.grade(), settings);
+        long price = Math.max(1, Math.round(value * tier.value() * bonus));
+        if (!Storage.listCard(c, cardId, playerId, price, System.currentTimeMillis() + (long) (wait * faster),
+                slot)) {
+            return "That card is a copy or already gone.";
+        }
+        Storage.audit(c, playerId, "SHOP_LIST", cardId + " " + tier.id() + " for " + price + " shelf " + slot);
+        return "";
+    }
+
     /** How many shelves a player has: from their level plus the Extra Shelf upgrade, at most 9. */
     public static int openShelves(Connection c, UUID player, Gameplay game) throws SQLException {
-        return Math.min(9, game.shelves(game.level(Storage.getXp(c, player)))
+        return Math.min(MAX_SHELVES, game.shelves(game.level(Storage.getXp(c, player)))
                 + (int) Storage.getStat(c, player, "up_" + Boxes.SHELVES));
     }
 
     /** Which listing is on which of the 9 shelves. Cards without a shelf fill the first free ones. */
     public static Storage.Listing[] slots(List<Storage.Listing> listings) {
-        Storage.Listing[] result = new Storage.Listing[9];
+        Storage.Listing[] result = new Storage.Listing[MAX_SHELVES];
         List<Storage.Listing> rest = new ArrayList<>();
         for (Storage.Listing listing : listings) {
-            if (listing.shelf() >= 0 && listing.shelf() < 9 && result[listing.shelf()] == null) {
+            if (listing.shelf() >= 0 && listing.shelf() < MAX_SHELVES && result[listing.shelf()] == null) {
                 result[listing.shelf()] = listing;
             } else {
                 rest.add(listing);
             }
         }
         for (Storage.Listing listing : rest) {
-            for (int i = 0; i < 9; i++) {
+            for (int i = 0; i < MAX_SHELVES; i++) {
                 if (result[i] == null) {
                     result[i] = listing;
                     break;

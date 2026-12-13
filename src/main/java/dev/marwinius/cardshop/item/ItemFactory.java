@@ -213,6 +213,18 @@ public final class ItemFactory {
         return item;
     }
 
+    /** The 3D card rack from the resource pack (a bookshelf without it). */
+    public ItemStack rack() {
+        if (!plugin.settings().itemModels()) {
+            return new ItemStack(Material.CHISELED_BOOKSHELF);
+        }
+        ItemStack item = new ItemStack(CARD_MATERIAL);
+        ItemMeta meta = item.getItemMeta();
+        meta.setItemModel(model("shelf/rack"));
+        item.setItemMeta(meta);
+        return item;
+    }
+
     private static NamespacedKey model(String path) {
         return new NamespacedKey(MODEL_NAMESPACE, path);
     }

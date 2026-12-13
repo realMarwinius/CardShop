@@ -80,12 +80,12 @@ public final class ShopCommand implements TabExecutor {
         line(player, "/shop set counter", "stand where customers buy, facing your counter");
         line(player, "/shop set door", "where customers come in (a bit outside your shop)");
         line(player, "/shop path add", "optional corners between door and counter, in order");
-        line(player, "/shop shelf add", "look at a block: a shelf for one card goes on top of it (up to 9)");
-        line(player, "/shop set display", "or: look at a wall to show all 9 shelves in a row");
+        line(player, "/shop shelf add", "look at the top of a block: a card rack for 4 cards goes on it (up to 3)");
+        line(player, "/shop set display", "or: look at a block to put all 3 racks there side by side");
         line(player, "/shop test", "send a customer who only looks around");
         line(player, "/shop info", "what is set up");
         line(player, "/shop remove", "remove it");
-        player.sendMessage(Component.text("  Right-click an empty shelf (a face-down card) to put a card on it. "
+        player.sendMessage(Component.text("  Right-click a card rack to fill it (face-down cards are free spots). "
                 + "Customers walk in a straight line between points, so add a path point at every corner.",
                 NamedTextColor.DARK_GRAY));
     }

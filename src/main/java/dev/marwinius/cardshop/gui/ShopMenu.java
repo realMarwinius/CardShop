@@ -18,7 +18,8 @@ import java.util.List;
 /** Your shelves. Pick a price, then click a card in your own inventory to put it up for sale. */
 public final class ShopMenu extends Menu {
 
-    private static final int[] SHELVES = {19, 20, 21, 22, 23, 24, 25, 30, 32};
+    /** Three 2x2 blocks, one per rack. */
+    private static final int[] SHELVES = {10, 11, 19, 20, 13, 14, 22, 23, 16, 17, 25, 26};
     private static final int TIER_SLOT = 40;
     private static final int REFRESH_SLOT = 4;
     private static final int WORLD_SLOT = 8;
@@ -35,7 +36,7 @@ public final class ShopMenu extends Menu {
         Gameplay.Tier chosen = game.tiers().get(tierId);
         this.tier = chosen != null ? chosen : game.tiers().values().iterator().next();
 
-        int open = Math.min(9, game.shelves(view.level()) + view.extraShelves());
+        int open = Math.min(ShopService.MAX_SHELVES, game.shelves(view.level()) + view.extraShelves());
         this.slots = ShopService.slots(view.listings());
         this.open = open;
         long now = System.currentTimeMillis();
@@ -46,16 +47,15 @@ public final class ShopMenu extends Menu {
                 long seconds = Math.max(0, (listing.sellsAt() - now) / 1000);
                 set(SHELVES[i], icon(def == null ? Material.PAPER : def.icon(),
                         def == null ? listing.cardId() : def.name(), NamedTextColor.WHITE, lore(null, List.of(
-                                "Shelf " + (i + 1),
+                                "Rack " + (i / 4 + 1) + ", spot " + (i % 4 + 1),
                                 "Price: " + Msg.coins(listing.price()) + " coins",
                                 "Customer in about " + (seconds < 60 ? "1" : String.valueOf(seconds / 60)) + " min"),
                                 "take it back")));
             } else if (i < open) {
-                set(SHELVES[i], icon(Material.ITEM_FRAME, "Shelf " + (i + 1) + ": empty", NamedTextColor.GRAY,
-                        lore(List.of("Click to pick a card from", "your storage, or click a card", "in your inventory."),
-                                null, "fill this shelf")));
+                set(SHELVES[i], icon(Material.ITEM_FRAME, "Rack " + (i / 4 + 1) + ": empty spot", NamedTextColor.GRAY,
+                        lore(List.of("Click to fill this rack", "from your storage."), null, "fill the rack")));
             } else {
-                set(SHELVES[i], icon(Material.BARRIER, "Shelf " + (i + 1) + ": locked", NamedTextColor.RED,
+                set(SHELVES[i], icon(Material.BARRIER, "Rack " + (i / 4 + 1) + ": locked spot", NamedTextColor.RED,
                         lore(null, List.of("Level up or buy Extra Shelf", "in /upgrades"), null)));
             }
         }
@@ -96,7 +96,7 @@ public final class ShopMenu extends Menu {
                 if (slots[i] != null) {
                     plugin.shop().unlist(player, slots[i].card(), () -> reopen(player));
                 } else if (i < open) {
-                    plugin.menus().shelf(player, i, tier.id(), false);
+                    plugin.menus().rack(player, i / ShopService.PER_RACK, tier.id(), false, 0);
                 }
                 return;
             }

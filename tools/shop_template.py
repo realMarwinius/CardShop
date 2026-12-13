@@ -96,14 +96,11 @@ for z in range(11, 17):  # red carpet runner from the door
     put(14, G + 1, z, 'minecraft:red_carpet')
 for x, z in ((9, 16), (19, 16), (9, 11), (19, 11)):
     put(x, G + 1, z, 'minecraft:potted_fern' if (x + z) % 2 else 'minecraft:potted_azalea_bush')
-# card showcases along both side walls: a pedestal with a glass-topped trim, the card stands on top
-for z in (12, 13, 14, 15):
-    for x in (9, 19):
-        put(x, G + 1, z, 'minecraft:stripped_dark_oak_wood[axis=y]')
-# little brass rails between the showcases
-for z in (11, 16):
-    for x in (9, 19):
-        pass
+# pedestals for the card racks on both side walls
+for x in (9, 19):
+    put(x, G + 1, 13, 'minecraft:stripped_dark_oak_wood[axis=y]')
+    put(x, G + 1, 12, 'minecraft:potted_fern')
+    put(x, G + 1, 14, 'minecraft:potted_azalea_bush')
 for x, y, z in ((11, G + 4, 13), (17, G + 4, 13), (14, G + 4, 9), (14, G + 6, 13)):
     put(x, y, z, 'minecraft:light[level=15]')
 for x in (11, 17):  # hanging lanterns from the roof
@@ -155,18 +152,16 @@ markers = {
     'door': (14.5, G + 1, az + 0.5, 0.0),
     'path': (14.5, G + 1, 19.0, 180.0),
     'counter': (14.5, G + 1, 11.5, 180.0),
-    'shelf0': (14.5, G + 2.3, 10.5, 0.0),
+    # card racks: on the counter, and on the pedestals left and right (anchor = middle of the rack model)
+    'shelf0': (14.5, G + 2.5, 10.5, 0.0),
     'stand0': (14.5, G + 1, 11.5, 180.0),
+    'shelf1': (9.5, G + 2.5, 13.5, 270.0),
+    'stand1': (10.9, G + 1, 13.5, 90.0),
+    'shelf2': (19.5, G + 2.5, 13.5, 90.0),
+    'stand2': (18.1, G + 1, 13.5, 270.0),
     'owner': (14.5, G + 1, 9.5, 0.0),
     'sign': (14, G + 3, 18, 0.0),
 }
-
-# shelves 1-4 on the left showcases (facing east), 5-8 on the right (facing west)
-for i, z in enumerate((12, 13, 14, 15)):
-    markers['shelf%d' % (i + 1)] = (9.55, G + 2.3, z + 0.5, 270.0)
-    markers['stand%d' % (i + 1)] = (10.9, G + 1, z + 0.5, 90.0)
-    markers['shelf%d' % (i + 5)] = (19.45, G + 2.3, z + 0.5, 90.0)
-    markers['stand%d' % (i + 5)] = (18.1, G + 1, z + 0.5, 270.0)
 
 # ---- write ----
 palette = {None: '.'}

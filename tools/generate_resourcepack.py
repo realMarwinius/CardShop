@@ -18,6 +18,7 @@ from PIL import Image, ImageDraw
 
 sys.path.insert(0, os.path.dirname(__file__))
 import art  # noqa: E402
+import rack_model  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES = os.path.join(ROOT, 'src', 'main', 'resources')
@@ -201,6 +202,7 @@ def main():
         write_item(f'card_back/{tier.lower()}', card_back(tier))
     for pack_id, p in config['packs'].items():
         write_item(f'pack/{pack_id}', pack_texture(p.get('set', 'default')))
+    rack_model.write(OUT)
 
     # Overview image of every card (not part of the pack)
     previews.sort(key=lambda t: t[0])

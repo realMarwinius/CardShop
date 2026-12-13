@@ -50,26 +50,14 @@ palette T minecraft:white_wool
 marker door 14.5 12 26.5 0.0
 marker path 14.5 12 19.0 180.0
 marker counter 14.5 12 11.5 180.0
-marker shelf0 14.5 13.3 10.5 0.0
+marker shelf0 14.5 13.5 10.5 0.0
 marker stand0 14.5 12 11.5 180.0
+marker shelf1 9.5 13.5 13.5 270.0
+marker stand1 10.9 12 13.5 90.0
+marker shelf2 19.5 13.5 13.5 90.0
+marker stand2 18.1 12 13.5 270.0
 marker owner 14.5 12 9.5 0.0
 marker sign 14 14 18 0.0
-marker shelf1 9.55 13.3 12.5 270.0
-marker stand1 10.9 12 12.5 90.0
-marker shelf5 19.45 13.3 12.5 90.0
-marker stand5 18.1 12 12.5 270.0
-marker shelf2 9.55 13.3 13.5 270.0
-marker stand2 10.9 12 13.5 90.0
-marker shelf6 19.45 13.3 13.5 90.0
-marker stand6 18.1 12 13.5 270.0
-marker shelf3 9.55 13.3 14.5 270.0
-marker stand3 10.9 12 14.5 90.0
-marker shelf7 19.45 13.3 14.5 90.0
-marker stand7 18.1 12 14.5 270.0
-marker shelf4 9.55 13.3 15.5 270.0
-marker stand4 10.9 12 15.5 90.0
-marker shelf8 19.45 13.3 15.5 90.0
-marker stand8 18.1 12 15.5 270.0
 layer 0
                              
                              
@@ -443,10 +431,10 @@ layer 12
    .H.H.N...........N.i.HH.  
    Hz...NOOOOOOOOOOLN....... 
    .....NC....E....CN...H... 
-   ...h.NQ....E....QN......AH
+   ...h.ND....E....DN......AH
    .....NQ....E....QN.B....H.
-   HH...NQ....E....QN........
-   .....NQ....E....QN.H....H.
+   HH...NC....E....CN........
+   .....N.....E.....N.H....H.
    H....ND....E....DN..H.....
   ...H..RNNNNN.NNNNNR.HH.H...
   .....................bH... 

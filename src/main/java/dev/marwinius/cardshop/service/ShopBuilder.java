@@ -223,7 +223,7 @@ public final class ShopBuilder {
                 admin.teleport(owner);
             }
             Msg.ok(admin, "The shop of " + ownerName + " is built and open!");
-            Msg.info(admin, "Right-click an empty shelf (the face-down cards) to put a card on it. "
+            Msg.info(admin, "Right-click a card rack to fill it: face-down cards are free spots. "
                     + "Customers come in while someone is nearby.");
         }
     }

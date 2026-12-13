@@ -102,11 +102,13 @@ public final class Menus {
                 (p, data) -> new StorageMenu(plugin, data.getKey(), data.getValue(), page));
     }
 
-    /** Pick a card for one shelf. */
-    public void shelf(Player player, int shelf, String tier, boolean fromWorld) {
+    /** One card rack: its 4 spots and the stored cards to put on it. */
+    public void rack(Player player, int rack, String tier, boolean fromWorld, int page) {
         UUID id = player.getUniqueId();
-        load(player, c -> Storage.storedCards(c, id),
-                (p, stored) -> new ShelfMenu(plugin, stored, shelf, tier, fromWorld, 0));
+        var game = plugin.settings().gameplay();
+        load(player, c -> new RackMenu.Data(Storage.storedCards(c, id), ShopService.slots(Storage.listings(c, id)),
+                        ShopService.openShelves(c, id, game)),
+                (p, data) -> new RackMenu(plugin, data, rack, tier, fromWorld, page));
     }
 
     public void quests(Player player) {
