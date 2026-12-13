@@ -428,6 +428,26 @@ public final class CustomerService implements Listener {
         return new Spot(player.getWorld().getName(), loc.getX(), loc.getY(), loc.getZ(), yaw);
     }
 
+    /** Sets up a whole shop at once (used by the shop builder). */
+    public void install(UUID owner, Location door, List<Location> path, Location counter, Location display) {
+        Place place = new Place();
+        place.door = spot(door);
+        place.counter = spot(counter);
+        place.display = display == null ? null : spot(display);
+        for (Location point : path) {
+            place.path.add(spot(point));
+        }
+        if (plugin.getServer().getPlayer(owner) != null) {
+            places.put(owner, place);
+        }
+        save(owner, place);
+        sleep(owner);
+    }
+
+    private static Spot spot(Location loc) {
+        return new Spot(loc.getWorld().getName(), loc.getX(), loc.getY(), loc.getZ(), loc.getYaw());
+    }
+
     public void clearPath(Player player) {
         Place place = places.get(player.getUniqueId());
         if (place != null) {

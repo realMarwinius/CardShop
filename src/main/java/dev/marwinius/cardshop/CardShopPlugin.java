@@ -24,6 +24,7 @@ import dev.marwinius.cardshop.service.Actions;
 import dev.marwinius.cardshop.service.BattleService;
 import dev.marwinius.cardshop.service.BoxService;
 import dev.marwinius.cardshop.service.CustomerService;
+import dev.marwinius.cardshop.service.ShopBuilder;
 import dev.marwinius.cardshop.service.StorageService;
 import dev.marwinius.cardshop.service.UpgradeService;
 import dev.marwinius.cardshop.service.BuylistService;
@@ -59,6 +60,7 @@ public final class CardShopPlugin extends JavaPlugin {
     private UpgradeService upgrades;
     private StorageService cardStorage;
     private CustomerService customers;
+    private ShopBuilder shopBuilder;
 
     /** Callbacks from the database thread, run on the main thread every tick (and drained on shutdown). */
     private final Queue<Runnable> mainThreadQueue = new ConcurrentLinkedQueue<>();
@@ -118,6 +120,7 @@ public final class CardShopPlugin extends JavaPlugin {
         upgrades = new UpgradeService(this);
         cardStorage = new StorageService(this);
         customers = new CustomerService(this);
+        shopBuilder = new ShopBuilder(this);
 
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
         getServer().getPluginManager().registerEvents(new PackListener(this), this);
@@ -290,6 +293,10 @@ public final class CardShopPlugin extends JavaPlugin {
 
     public UpgradeService upgrades() {
         return upgrades;
+    }
+
+    public ShopBuilder shopBuilder() {
+        return shopBuilder;
     }
 
     public CustomerService customers() {

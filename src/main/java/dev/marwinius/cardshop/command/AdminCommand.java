@@ -35,7 +35,7 @@ import java.util.function.Consumer;
 public final class AdminCommand implements TabExecutor {
 
     private static final List<String> SUBS = List.of(
-            "givecoins", "setcoins", "givepack", "givecard", "givexp", "finishsales", "givekeys", "freebox", "info", "simulate",
+            "givecoins", "setcoins", "givepack", "givecard", "givexp", "finishsales", "givekeys", "freebox", "buildshop", "info", "simulate",
             "preview", "reset", "reload");
 
     private final CardShopPlugin plugin;
@@ -63,6 +63,7 @@ public final class AdminCommand implements TabExecutor {
             case "finishsales" -> finishSales(sender, args);
             case "givekeys" -> giveKeys(sender, args);
             case "freebox" -> freeBox(sender, args);
+            case "buildshop" -> buildShop(sender, args);
             case "reload" -> reload(sender);
             default -> help(sender);
         }
@@ -82,6 +83,7 @@ public final class AdminCommand implements TabExecutor {
         line(sender, "finishsales <player>", "customers buy everything on the shelves now");
         line(sender, "givekeys <player> <amount>", "test key boxes");
         line(sender, "freebox <player>", "make the free box ready again");
+        line(sender, "buildshop [player] confirm", "build a ready island shop here");
         line(sender, "reset <player>", "wipe a player's cards, packs and collection, reset coins");
         line(sender, "reload", "reload config.yml and cards.yml");
     }
@@ -503,6 +505,32 @@ public final class AdminCommand implements TabExecutor {
         }));
     }
 
+    /** /cardadmin buildshop [player] [confirm] */
+    private void buildShop(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player admin)) {
+            Msg.error(sender, "Only players can build a shop (it is built where you stand).");
+            return;
+        }
+        boolean confirm = false;
+        Player owner = admin;
+        for (int i = 1; i < args.length; i++) {
+            if (args[i].equalsIgnoreCase("confirm")) {
+                confirm = true;
+            } else {
+                owner = plugin.getServer().getPlayerExact(args[i]);
+                if (owner == null) {
+                    Msg.error(sender, "Player " + args[i] + " is not online.");
+                    return;
+                }
+            }
+        }
+        if (!confirm) {
+            plugin.shopBuilder().describe(admin);
+            return;
+        }
+        plugin.shopBuilder().build(admin, owner);
+    }
+
     private void reload(CommandSender sender) {
         try {
             plugin.loadConfigs();
@@ -560,6 +588,13 @@ public final class AdminCommand implements TabExecutor {
         }
         if ((args.length == 4 && sub.equals("givepack")) || (args.length == 3 && sub.equals("simulate"))) {
             return Completion.matching(args[args.length - 1], plugin.settings().packs().keySet());
+        }
+        if (sub.equals("buildshop") && args.length >= 2) {
+            List<String> options = new ArrayList<>(List.of("confirm"));
+            if (args.length == 2) {
+                options.addAll(Completion.players(plugin, ""));
+            }
+            return Completion.matching(args[args.length - 1], options);
         }
         if (args.length == 2 && sub.equals("preview")) {
             List<String> names = new ArrayList<>(List.of("all", "grade", "levelup"));
