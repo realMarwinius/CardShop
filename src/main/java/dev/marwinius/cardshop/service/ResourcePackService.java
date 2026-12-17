@@ -38,6 +38,11 @@ public final class ResourcePackService {
 
     /** Reads the config and (re)loads the pack hash. Sends the pack to online players once it is ready. */
     public void load() {
+        // PackManager takes the pack out of this jar and sends it merged with the packs of the other plugins.
+        if (plugin.getServer().getPluginManager().getPlugin("PackManager") != null) {
+            plugin.getLogger().info("Resource pack: sent by PackManager.");
+            return;
+        }
         String configUrl = plugin.getConfig().getString("resource-pack.url", "").trim();
         String configSha1 = plugin.getConfig().getString("resource-pack.sha1", "").trim();
         if (configUrl.isEmpty()) {

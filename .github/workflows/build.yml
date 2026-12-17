@@ -27,15 +27,15 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build plugin
-        run: |
-          chmod +x gradlew
-          ./gradlew build --no-daemon
-
       - name: Generate resource pack
         run: |
           pip install pillow pyyaml
           python tools/generate_resourcepack.py
+
+      - name: Build plugin
+        run: |
+          chmod +x gradlew
+          ./gradlew build --no-daemon
 
       - name: Zip resource pack
         id: pack
