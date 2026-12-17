@@ -59,11 +59,6 @@ public final class ResourcePackService {
         stop();
         url = null;
         hash = null;
-        // PackManager takes the pack out of this jar and sends it merged with the packs of the other plugins.
-        if (plugin.getServer().getPluginManager().getPlugin("PackManager") != null) {
-            plugin.getLogger().info("Resource pack: sent by PackManager.");
-            return;
-        }
         if (!plugin.getConfig().getBoolean("resource-pack.item-models", true)) {
             return;
         }
