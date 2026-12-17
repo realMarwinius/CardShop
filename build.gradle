@@ -27,8 +27,6 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 processResources {
-    // The resource pack goes into the jar, where the PackManager plugin finds it.
-    from('resourcepack') { into 'pack' }
     inputs.property('version', project.version)
     filteringCharset = 'UTF-8'
     filesMatching('plugin.yml') {
